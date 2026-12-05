@@ -76,6 +76,16 @@ class Settings(BaseSettings):
     def _strip(cls, v):  # tolerate trailing whitespace from .env files
         return v.strip() if isinstance(v, str) else v
 
+    @field_validator("database_url", "test_database_url", mode="after")
+    @classmethod
+    def _psycopg2_driver(cls, v: str) -> str:
+        """Hosts (Render, Heroku) hand out `postgres://` / `postgresql://`; SQLAlchemy 2.1 would pick the psycopg3
+        driver for those, but this app ships psycopg2. Pin the driver so the host's URL works unedited."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg2://" + v[len(prefix):]
+        return v
+
     @property
     def is_production(self) -> bool:
         """Fail closed: anything that is not an explicit local/test environment (staging, prod, typos) is
