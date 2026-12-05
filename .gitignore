@@ -1,0 +1,28 @@
+# secrets
+.env
+.env.*
+!.env.example
+*service-account*.json
+*-key.json
+credentials*.json
+
+# local runtime
+.local/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# frontend
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+
+# test / measurement artefacts
+test-results/
+playwright-report/
+*.log
+
+# build caches
+*.tsbuildinfo

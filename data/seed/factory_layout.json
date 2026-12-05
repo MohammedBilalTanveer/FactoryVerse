@@ -1,0 +1,256 @@
+{
+  "$comment": "Single source of truth for the plant layout, zones and walkable navigation graph. Units: metres. Axes: +X east, +Y up, +Z south (Three.js right-handed, Y-up). Origin = centre of the main building floor slab at floor level. Rectangles are [xMin, zMin, xMax, zMax]. Consumed by: backend seed (zones, nav_nodes, nav_edges tables) and, only in standalone 3D dev mode, by the 3D module via the @seed alias.",
+  "site": {
+    "id": "VOXELNEX_DEMO_PLANT",
+    "code": "VXN-01",
+    "name": "VOXELNEX Demo Plant",
+    "timezone": "Asia/Kolkata",
+    "description": "Digital-twin-style factory prototype with simulated telemetry."
+  },
+  "buildings": [
+    {
+      "id": "MAIN_FACTORY",
+      "name": "Main Factory",
+      "floor": { "id": "MAIN_FACTORY_GF", "name": "Ground Floor", "level": 0 },
+      "footprint": [-48, -30, 48, 30],
+      "eaveHeight": 11.0,
+      "ridgeHeight": 13.5,
+      "structuralGrid": { "spacingX": 8.0, "spacingZ": 8.0 }
+    },
+    {
+      "id": "UTILITIES_BLOCK",
+      "name": "Utilities Building",
+      "floor": { "id": "UTILITIES_BLOCK_GF", "name": "Ground Floor", "level": 0 },
+      "footprint": [52, -30, 66, -12],
+      "eaveHeight": 6.0,
+      "ridgeHeight": 7.0,
+      "structuralGrid": { "spacingX": 7.0, "spacingZ": 6.0 }
+    }
+  ],
+  "zones": [
+    {
+      "id": "MACHINING_HALL",
+      "name": "Machining Hall",
+      "buildingId": "MAIN_FACTORY",
+      "zoneType": "PRODUCTION",
+      "bounds": [-48, -30, -8, 2],
+      "floorFinish": "EPOXY_GREY",
+      "productionLines": [
+        { "id": "CNC_CELL_A", "name": "CNC Cell A" },
+        { "id": "CNC_CELL_B", "name": "CNC Cell B" }
+      ],
+      "description": "Precision machining: vertical milling and CNC turning cells. Detailed hero zone."
+    },
+    {
+      "id": "ASSEMBLY_HALL",
+      "name": "Assembly Hall",
+      "buildingId": "MAIN_FACTORY",
+      "zoneType": "PRODUCTION",
+      "bounds": [-8, -30, 30, 2],
+      "floorFinish": "EPOXY_GREY",
+      "productionLines": [
+        { "id": "PRESS_LINE_1", "name": "Press Line 1" },
+        { "id": "FINAL_ASSEMBLY_LINE", "name": "Final Assembly Line" }
+      ],
+      "description": "Press-fit station and the main transfer conveyor feeding final assembly."
+    },
+    {
+      "id": "WELDING_FABRICATION",
+      "name": "Welding & Fabrication",
+      "buildingId": "MAIN_FACTORY",
+      "zoneType": "PRODUCTION",
+      "bounds": [30, -30, 48, 2],
+      "floorFinish": "SEALED_CONCRETE",
+      "productionLines": [{ "id": "WELD_CELL_1", "name": "Weld Cell 1" }],
+      "description": "Fenced robotic welding cell with fume extraction."
+    },
+    {
+      "id": "CENTRAL_AISLE",
+      "name": "Central Aisle",
+      "buildingId": "MAIN_FACTORY",
+      "zoneType": "CIRCULATION",
+      "bounds": [-48, 2, 48, 8],
+      "floorFinish": "FORKLIFT_LANE",
+      "productionLines": [],
+      "description": "East-west forklift lane with pedestrian walkway on the north edge."
+    },
+    {
+      "id": "QUALITY_INSPECTION",
+      "name": "Quality Inspection",
+      "buildingId": "MAIN_FACTORY",
+      "zoneType": "LAB",
+      "bounds": [-48, 8, -26, 30],
+      "floorFinish": "LAB_VINYL",
+      "productionLines": [{ "id": "QC_LAB", "name": "Metrology Lab" }],
+      "description": "Glass-walled metrology lab with coordinate measuring machine."
+    },
+    {
+      "id": "MAINTENANCE_WORKSHOP",
+      "name": "Maintenance Workshop",
+      "buildingId": "MAIN_FACTORY",
+      "zoneType": "SUPPORT",
+      "bounds": [-26, 8, -8, 30],
+      "floorFinish": "SEALED_CONCRETE",
+      "productionLines": [],
+      "description": "Technician benches, tool cabinets and repair area."
+    },
+    {
+      "id": "SPARE_PARTS_WAREHOUSE",
+      "name": "Spare Parts Warehouse",
+      "buildingId": "MAIN_FACTORY",
+      "zoneType": "STORAGE",
+      "bounds": [-8, 8, 22, 30],
+      "floorFinish": "SEALED_CONCRETE",
+      "productionLines": [],
+      "description": "Pallet racking, bin shelving and the reach-truck charging bay. Rack labels match inventory locations (WH-A..WH-D)."
+    },
+    {
+      "id": "PACKAGING_DISPATCH",
+      "name": "Packaging & Dispatch",
+      "buildingId": "MAIN_FACTORY",
+      "zoneType": "LOGISTICS",
+      "bounds": [22, 8, 48, 30],
+      "floorFinish": "SEALED_CONCRETE",
+      "productionLines": [{ "id": "PACK_LINE_1", "name": "Pack Line 1" }],
+      "description": "Robotic palletising cell and loading docks."
+    },
+    {
+      "id": "UTILITIES_BUILDING",
+      "name": "Utilities Building",
+      "buildingId": "UTILITIES_BLOCK",
+      "zoneType": "UTILITY",
+      "bounds": [52, -30, 66, -12],
+      "floorFinish": "SEALED_CONCRETE",
+      "productionLines": [],
+      "description": "Compressed air plant and electrical distribution."
+    }
+  ],
+  "walls": {
+    "$comment": "Interior partitions and exterior walls with openings. Each wall is a segment from [x1,z1] to [x2,z2]. openings are distances along the segment from its start point [from, to] in metres.",
+    "exterior": [
+      { "id": "EXT_N", "from": [-48, -30], "to": [48, -30], "height": 11.0, "openings": [] },
+      { "id": "EXT_S", "from": [-48, 30], "to": [48, 30], "height": 11.0, "openings": [
+        { "from": 76, "to": 80, "kind": "LOADING_DOCK", "label": "Dock 1" },
+        { "from": 84, "to": 88, "kind": "LOADING_DOCK", "label": "Dock 2" }
+      ] },
+      { "id": "EXT_W", "from": [-48, -30], "to": [-48, 30], "height": 11.0, "openings": [
+        { "from": 33, "to": 37, "kind": "MAIN_ENTRANCE", "label": "Main Entrance" }
+      ] },
+      { "id": "EXT_E", "from": [48, -30], "to": [48, 30], "height": 11.0, "openings": [
+        { "from": 33, "to": 37, "kind": "ROLLER_DOOR", "label": "East Roller Door" }
+      ] },
+      { "id": "UTIL_N", "from": [52, -30], "to": [66, -30], "height": 6.0, "openings": [] },
+      { "id": "UTIL_S", "from": [52, -12], "to": [66, -12], "height": 6.0, "openings": [
+        { "from": 5.5, "to": 8.5, "kind": "PERSONNEL_DOOR", "label": "Utilities Door" }
+      ] },
+      { "id": "UTIL_W", "from": [52, -30], "to": [52, -12], "height": 6.0, "openings": [] },
+      { "id": "UTIL_E", "from": [66, -30], "to": [66, -12], "height": 6.0, "openings": [] }
+    ],
+    "interior": [
+      { "id": "INT_MH_AISLE", "from": [-48, 2], "to": [-8, 2], "height": 4.0, "material": "STEEL_MESH_GUARD", "openings": [
+        { "from": 13, "to": 21, "kind": "OPEN_BAY", "label": "Machining Hall Access" }
+      ] },
+      { "id": "INT_AH_AISLE", "from": [-8, 2], "to": [30, 2], "height": 4.0, "material": "STEEL_MESH_GUARD", "openings": [
+        { "from": 5, "to": 11, "kind": "OPEN_BAY", "label": "Assembly Access West" },
+        { "from": 21, "to": 27, "kind": "OPEN_BAY", "label": "Assembly Access East" }
+      ] },
+      { "id": "INT_WB_AISLE", "from": [30, 2], "to": [48, 2], "height": 4.0, "material": "WELDING_SCREEN", "openings": [
+        { "from": 6, "to": 12, "kind": "OPEN_BAY", "label": "Welding Bay Access" }
+      ] },
+      { "id": "INT_MH_AH", "from": [-8, -30], "to": [-8, 2], "height": 11.0, "material": "BLOCKWORK", "openings": [
+        { "from": 26, "to": 28, "kind": "PERSONNEL_DOOR", "label": "Fire Door" }
+      ] },
+      { "id": "INT_AH_WB", "from": [30, -30], "to": [30, 2], "height": 4.0, "material": "WELDING_SCREEN", "openings": [] },
+      { "id": "INT_QC_AISLE", "from": [-48, 8], "to": [-26, 8], "height": 3.2, "material": "GLAZED_PARTITION", "openings": [
+        { "from": 9, "to": 13, "kind": "PERSONNEL_DOOR", "label": "QC Lab Door" }
+      ] },
+      { "id": "INT_WS_AISLE", "from": [-26, 8], "to": [-8, 8], "height": 4.0, "material": "STEEL_MESH_GUARD", "openings": [
+        { "from": 6, "to": 12, "kind": "OPEN_BAY", "label": "Workshop Access" }
+      ] },
+      { "id": "INT_WH_AISLE", "from": [-8, 8], "to": [22, 8], "height": 4.0, "material": "STEEL_MESH_GUARD", "openings": [
+        { "from": 13, "to": 19, "kind": "OPEN_BAY", "label": "Warehouse Access" }
+      ] },
+      { "id": "INT_PK_AISLE", "from": [22, 8], "to": [48, 8], "height": 4.0, "material": "STEEL_MESH_GUARD", "openings": [
+        { "from": 10, "to": 16, "kind": "OPEN_BAY", "label": "Packaging Access" }
+      ] },
+      { "id": "INT_QC_WS", "from": [-26, 8], "to": [-26, 30], "height": 3.2, "material": "GLAZED_PARTITION", "openings": [] },
+      { "id": "INT_WS_WH", "from": [-8, 8], "to": [-8, 30], "height": 6.0, "material": "BLOCKWORK", "openings": [] },
+      { "id": "INT_WH_PK", "from": [22, 8], "to": [22, 30], "height": 6.0, "material": "STEEL_MESH_GUARD", "openings": [] }
+    ]
+  },
+  "navNodes": [
+    { "id": "ENTRANCE_WEST", "position": [-54, 0, 5], "zoneId": null, "kind": "ENTRANCE", "label": "Main Entrance (outside)" },
+    { "id": "DOOR_WEST", "position": [-45, 0, 5], "zoneId": "CENTRAL_AISLE", "kind": "DOOR", "label": "Main Entrance" },
+    { "id": "AISLE_W37", "position": [-37, 0, 5], "zoneId": "CENTRAL_AISLE", "kind": "AISLE", "label": "Aisle at QC Lab" },
+    { "id": "AISLE_W31", "position": [-31, 0, 5], "zoneId": "CENTRAL_AISLE", "kind": "AISLE", "label": "Aisle at Machining Hall" },
+    { "id": "AISLE_W17", "position": [-17, 0, 5], "zoneId": "CENTRAL_AISLE", "kind": "AISLE", "label": "Aisle at Workshop" },
+    { "id": "AISLE_00", "position": [0, 0, 5], "zoneId": "CENTRAL_AISLE", "kind": "AISLE", "label": "Aisle at Assembly West" },
+    { "id": "AISLE_E08", "position": [8, 0, 5], "zoneId": "CENTRAL_AISLE", "kind": "AISLE", "label": "Aisle at Warehouse" },
+    { "id": "AISLE_E16", "position": [16, 0, 5], "zoneId": "CENTRAL_AISLE", "kind": "AISLE", "label": "Aisle at Assembly East" },
+    { "id": "AISLE_E35", "position": [35, 0, 5], "zoneId": "CENTRAL_AISLE", "kind": "AISLE", "label": "Aisle at Packaging" },
+    { "id": "AISLE_E39", "position": [39, 0, 5], "zoneId": "CENTRAL_AISLE", "kind": "AISLE", "label": "Aisle at Welding Bay" },
+    { "id": "DOOR_EAST", "position": [45, 0, 5], "zoneId": "CENTRAL_AISLE", "kind": "DOOR", "label": "East Roller Door" },
+    { "id": "YARD_EAST", "position": [59, 0, 5], "zoneId": null, "kind": "OUTDOOR", "label": "East Yard" },
+    { "id": "UTIL_ENTRY", "position": [59, 0, -10], "zoneId": null, "kind": "DOOR", "label": "Utilities Door" },
+    { "id": "MH_ENTRY", "position": [-31, 0, 0], "zoneId": "MACHINING_HALL", "kind": "ZONE_ENTRY", "label": "Machining Hall Access" },
+    { "id": "MH_CENTER", "position": [-31, 0, -11], "zoneId": "MACHINING_HALL", "kind": "JUNCTION", "label": "Machining Hall Centre" },
+    { "id": "APP_CNC_A01", "position": [-38, 0, -13], "zoneId": "MACHINING_HALL", "kind": "ASSET_APPROACH", "label": "CNC Milling Centre A" },
+    { "id": "APP_CNC_B02", "position": [-25, 0, -13.5], "zoneId": "MACHINING_HALL", "kind": "ASSET_APPROACH", "label": "CNC Turning Centre B" },
+    { "id": "AH_ENTRY_W", "position": [0, 0, 0], "zoneId": "ASSEMBLY_HALL", "kind": "ZONE_ENTRY", "label": "Assembly Access West" },
+    { "id": "AH_INNER_W", "position": [0, 0, -4], "zoneId": "ASSEMBLY_HALL", "kind": "JUNCTION", "label": "Assembly West Walkway" },
+    { "id": "APP_HYD_P01", "position": [2, 0, -15.5], "zoneId": "ASSEMBLY_HALL", "kind": "ASSET_APPROACH", "label": "Hydraulic Press Station" },
+    { "id": "AH_ENTRY_E", "position": [16, 0, 0], "zoneId": "ASSEMBLY_HALL", "kind": "ZONE_ENTRY", "label": "Assembly Access East" },
+    { "id": "APP_CONV_P01", "position": [16, 0, -4.5], "zoneId": "ASSEMBLY_HALL", "kind": "ASSET_APPROACH", "label": "Main Conveyor Line" },
+    { "id": "WB_ENTRY", "position": [39, 0, 0], "zoneId": "WELDING_FABRICATION", "kind": "ZONE_ENTRY", "label": "Welding Bay Access" },
+    { "id": "APP_ROB_W01", "position": [39, 0, -11.5], "zoneId": "WELDING_FABRICATION", "kind": "ASSET_APPROACH", "label": "Robotic Welding Cell" },
+    { "id": "APP_UTIL_C01", "position": [59, 0, -16.5], "zoneId": "UTILITIES_BUILDING", "kind": "ASSET_APPROACH", "label": "Air Compressor Unit" },
+    { "id": "QC_ENTRY", "position": [-37, 0, 10], "zoneId": "QUALITY_INSPECTION", "kind": "ZONE_ENTRY", "label": "QC Lab Door" },
+    { "id": "APP_QC_I01", "position": [-37, 0, 15], "zoneId": "QUALITY_INSPECTION", "kind": "ASSET_APPROACH", "label": "Quality Inspection Station" },
+    { "id": "WS_ENTRY", "position": [-17, 0, 10], "zoneId": "MAINTENANCE_WORKSHOP", "kind": "ZONE_ENTRY", "label": "Workshop Access" },
+    { "id": "WS_CENTER", "position": [-17, 0, 18], "zoneId": "MAINTENANCE_WORKSHOP", "kind": "JUNCTION", "label": "Workshop Centre" },
+    { "id": "WH_ENTRY", "position": [8, 0, 10], "zoneId": "SPARE_PARTS_WAREHOUSE", "kind": "ZONE_ENTRY", "label": "Warehouse Access" },
+    { "id": "APP_MAT_H01", "position": [8, 0, 13.5], "zoneId": "SPARE_PARTS_WAREHOUSE", "kind": "ASSET_APPROACH", "label": "Material Handling Equipment" },
+    { "id": "PK_ENTRY", "position": [35, 0, 10], "zoneId": "PACKAGING_DISPATCH", "kind": "ZONE_ENTRY", "label": "Packaging Access" },
+    { "id": "APP_PACK_R01", "position": [35, 0, 14.5], "zoneId": "PACKAGING_DISPATCH", "kind": "ASSET_APPROACH", "label": "Automated Packaging Robot" }
+  ],
+  "navEdges": [
+    ["ENTRANCE_WEST", "DOOR_WEST"],
+    ["DOOR_WEST", "AISLE_W37"],
+    ["AISLE_W37", "AISLE_W31"],
+    ["AISLE_W31", "AISLE_W17"],
+    ["AISLE_W17", "AISLE_00"],
+    ["AISLE_00", "AISLE_E08"],
+    ["AISLE_E08", "AISLE_E16"],
+    ["AISLE_E16", "AISLE_E35"],
+    ["AISLE_E35", "AISLE_E39"],
+    ["AISLE_E39", "DOOR_EAST"],
+    ["DOOR_EAST", "YARD_EAST"],
+    ["YARD_EAST", "UTIL_ENTRY"],
+    ["UTIL_ENTRY", "APP_UTIL_C01"],
+    ["AISLE_W31", "MH_ENTRY"],
+    ["MH_ENTRY", "MH_CENTER"],
+    ["MH_CENTER", "APP_CNC_A01"],
+    ["MH_CENTER", "APP_CNC_B02"],
+    ["AISLE_00", "AH_ENTRY_W"],
+    ["AH_ENTRY_W", "AH_INNER_W"],
+    ["AH_INNER_W", "APP_HYD_P01"],
+    ["AISLE_E16", "AH_ENTRY_E"],
+    ["AH_ENTRY_E", "APP_CONV_P01"],
+    ["AH_INNER_W", "APP_CONV_P01"],
+    ["AISLE_E39", "WB_ENTRY"],
+    ["WB_ENTRY", "APP_ROB_W01"],
+    ["AISLE_W37", "QC_ENTRY"],
+    ["QC_ENTRY", "APP_QC_I01"],
+    ["AISLE_W17", "WS_ENTRY"],
+    ["WS_ENTRY", "WS_CENTER"],
+    ["AISLE_E08", "WH_ENTRY"],
+    ["WH_ENTRY", "APP_MAT_H01"],
+    ["AISLE_E35", "PK_ENTRY"],
+    ["PK_ENTRY", "APP_PACK_R01"]
+  ],
+  "defaultStartNodeId": "DOOR_WEST",
+  "cameraPresets": {
+    "overview": { "position": [-20, 78, 92], "target": [4, 0, 0] },
+    "humanEyeHeight": 1.7
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "$comment": "Demo accounts for the FactoryVerse prototype. Passwords are NOT stored here: every account uses DEMO_USER_PASSWORD from .env (hashed with PBKDF2-SHA256 at seed time). /api/auth/demo-login only accepts usernames listed here.",
+  "users": [
+    { "username": "operator.ravi", "displayName": "Ravi Kumar", "role": "OPERATOR" },
+    { "username": "technician.anita", "displayName": "Anita Rao", "role": "TECHNICIAN" },
+    { "username": "supervisor.meera", "displayName": "Meera Iyer", "role": "SUPERVISOR" },
+    { "username": "manager.arjun", "displayName": "Arjun Shetty", "role": "MANAGER" },
+    { "username": "admin.vikram", "displayName": "Vikram Nair", "role": "PLANT_ADMIN", "$comment": "dev-only demo Plant Admin" }
+  ]
+}

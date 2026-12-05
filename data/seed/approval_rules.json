@@ -1,0 +1,18 @@
+{
+  "$comment": "Configurable approval and workflow policy. Loaded by the backend at startup (and on demo reset). Evaluated only by backend code; the agent may read the resulting requiresSupervisorApproval/approvalReasons but never decides them.",
+  "requireApprovalPriorities": ["HIGH", "CRITICAL"],
+  "requireApprovalActionTypes": ["PART_REPLACEMENT"],
+  "requireApprovalWhenPartsCostAbove": 25000,
+  "currency": "INR",
+  "confirmationTokenTtlMinutes": 30,
+  "pendingApprovalTtlHours": 24,
+  "duplicateWindowHours": 72,
+  "priorityRules": [
+    { "if": "anyMetricStatus == CRITICAL", "priority": "CRITICAL" },
+    { "if": "anyMetricStatus == WARNING and faultCategory in [VIBRATION, OVERHEATING, PRESSURE, LEAK]", "priority": "HIGH" },
+    { "if": "faultCategory in [STOPPAGE, ELECTRICAL]", "priority": "HIGH" },
+    { "if": "repeatIncidentWithinDays(90)", "raiseBy": 1, "max": "HIGH" },
+    { "if": "default", "priority": "MEDIUM" }
+  ],
+  "approverRoles": ["SUPERVISOR", "MANAGER"]
+}

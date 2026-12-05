@@ -1,0 +1,73 @@
+# FactoryVerse stack: PostgreSQL 17 + backend (migrates on start, seeds an empty DB) + nginx-served web UI.
+#
+#   export POSTGRES_PASSWORD=... JWT_SECRET=... SERVICE_API_TOKEN=... DEMO_USER_PASSWORD=...   (the two secrets >= 32 chars)
+#   docker compose up --build -d
+#   open http://localhost:8080        (FV_WEB_PORT)
+#
+# No secret has a default: compose refuses to start without them. The backend runs with APP_ENV=production by
+# default (demo login and API docs disabled, strict CORS, secrets validated at startup). For a throw-away demo with
+# the one-click role switcher use:  APP_ENV=development docker compose up --build -d
+# Host ports are bound to 127.0.0.1 only; override FV_PG_PORT / FV_WEB_PORT / FV_API_PORT to avoid clashes and
+# COMPOSE_PROJECT_NAME to isolate a second copy. The developer database from scripts/dev-postgres.ps1 (trust
+# auth, 127.0.0.1:55432) is separate and not used here.
+name: ${COMPOSE_PROJECT_NAME:-factoryverse}
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: factoryverse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: factoryverse
+    ports:
+      - "127.0.0.1:${FV_PG_PORT:-55432}:5432"
+    volumes:
+      - factoryverse-pg:/var/lib/postgresql/data
+      - ./scripts/docker-init-test-db.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U factoryverse -d factoryverse"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: infra/docker/backend.Dockerfile
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      JSON_LOGS: "true"
+      DATABASE_URL: postgresql+psycopg2://factoryverse:${POSTGRES_PASSWORD}@postgres:5432/factoryverse
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (>= 32 chars)}
+      SERVICE_API_TOKEN: ${SERVICE_API_TOKEN:?set SERVICE_API_TOKEN (>= 32 chars)}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?set DEMO_USER_PASSWORD}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      TRUST_PROXY_HEADERS: "true"
+      TELEMETRY_SIMULATOR_ENABLED: "false"
+      AUTO_SEED: "true"
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    ports:
+      - "127.0.0.1:${FV_API_PORT:-8130}:8000"
+    volumes:
+      - factoryverse-knowledge:/var/lib/factoryverse/knowledge
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/frontend.Dockerfile
+    ports:
+      - "127.0.0.1:${FV_WEB_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  factoryverse-pg:
+  factoryverse-knowledge:

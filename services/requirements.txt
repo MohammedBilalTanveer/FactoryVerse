@@ -1,0 +1,14 @@
+# Session 3 — voice gateway (services/voice) + Factory Operations Agent (services/agent).
+# Installed in the shared root .venv (versions verified there on 2026-12-04).
+fastapi==0.165.1            # APIRouter/WebSocket for /ws/voice (mounted into the backend app)
+httpx==0.29.0               # all backend calls (worker JWT + service token)
+websockets==15.0.1          # /ws/factory-events subscription
+pydantic==2.14.4
+pydantic-settings==2.16.4
+python-dotenv               # deploy/smoke scripts read the root .env
+google-genai==2.34.0        # Gemini Live (client.aio.live.connect)
+google-adk==2.16.0          # ADK Agent / FunctionTool / Runner / InMemorySessionService
+google-cloud-aiplatform[agent_engines,adk]==2.11.0   # Agent Runtime deploy + remote query
+# tests
+pytest==9.2.0
+pytest-asyncio==1.5.0

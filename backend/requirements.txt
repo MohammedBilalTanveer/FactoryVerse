@@ -1,0 +1,21 @@
+# FactoryVerse backend — versions installed in the shared repo-root .venv (Python 3.12)
+fastapi==0.165.1
+starlette==1.10.0
+uvicorn[standard]==0.55.0
+SQLAlchemy==2.1.9
+alembic==1.20.1
+psycopg2-binary==2.9.13
+pydantic==2.14.4
+pydantic-settings==2.16.4
+PyJWT==2.15.1
+PyYAML==6.0.4
+httpx==0.29.0
+# optional: Gemini embeddings for HYBRID retrieval (only used when GEMINI_API_KEY + GEMINI_EMBEDDING_MODEL are set)
+google-genai==2.34.0
+# knowledge library: uploads and PDF/DOCX ingestion
+python-multipart==0.0.34
+pypdf==7.2.0
+python-docx==1.2.0
+# tests
+pytest==9.2.0
+websockets==15.0.1

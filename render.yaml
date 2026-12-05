@@ -1,0 +1,69 @@
+# Render Blueprint for the FactoryVerse hackathon demo: backend API (with the voice gateway and agent),
+# PostgreSQL, and the frontend as a static site.
+# After the first deploy, set the three `sync: false` values in the Render dashboard (see comments).
+services:
+  - type: web
+    name: factoryverse-backend
+    runtime: python
+    # Free instances sleep after ~15 min idle (first request then takes ~30-60 s). Use a paid plan for always-on.
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      # Demo hosting: "local" keeps the one-click demo sign-in (the only sign-in the UI offers) and the
+      # supervisor/manager demo reset. "production" disables both, so nobody could sign in.
+      # Secrets below are still unique, generated values.
+      - key: APP_ENV
+        value: local
+      - key: DATABASE_URL
+        fromDatabase:
+          name: factoryverse-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SERVICE_API_TOKEN
+        generateValue: true
+      - key: DEMO_USER_PASSWORD
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false # The frontend's URL, e.g. https://factoryverse-frontend.onrender.com (https, no trailing slash).
+      - key: FACTORYVERSE_API_BASE_URL
+        sync: false # This backend's own URL, e.g. https://factoryverse-backend.onrender.com (the voice gateway calls it).
+      - key: TELEMETRY_SIMULATOR_ENABLED
+        value: false
+      - key: WS_ALLOW_QUERY_TOKEN
+        value: false
+      - key: TRUST_PROXY_HEADERS
+        value: true
+      # Offline typed mode (no Google credentials needed). Switch to auto/local_adk once Gemini works.
+      - key: AGENT_BACKEND_MODE
+        value: offline
+
+  - type: web
+    name: factoryverse-frontend
+    runtime: static
+    buildCommand: cd frontend && npm ci && npm run build
+    staticPublishPath: ./frontend/dist
+    routes:
+      - type: rewrite # single-page app: every path serves index.html
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: 22.13.0
+      - key: VITE_API_BASE_URL
+        sync: false # The backend's URL, e.g. https://factoryverse-backend.onrender.com
+      - key: VITE_WS_BASE_URL
+        sync: false # The same host with wss://, e.g. wss://factoryverse-backend.onrender.com
+
+databases:
+  - name: factoryverse-db
+    # Free Postgres expires after 30 days; use a paid plan for persistent data.
+    plan: free
+    postgresMajorVersion: "17"
+    databaseName: factoryverse
+    user: factoryverse
+    ipAllowList: []

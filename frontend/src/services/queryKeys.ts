@@ -1,0 +1,32 @@
+import type { AssetListFilter, FaultReportFilter, PartFilter, TelemetryWindow, WorkOrderFilter } from './endpoints';
+
+/** Central TanStack Query keys. Prefix arrays allow targeted invalidation. */
+export const qk = {
+  health: ['health'] as const,
+  demoUsers: ['demoUsers'] as const,
+  me: ['me'] as const,
+  layout: ['layout'] as const,
+  zones: ['zones'] as const,
+  assets: ['assets'] as const,
+  assetList: (f: AssetListFilter = {}) => ['assets', 'list', f] as const,
+  assetDetail: (assetId: string) => ['assets', 'detail', assetId] as const,
+  telemetry: (assetId: string, window: TelemetryWindow) => ['telemetry', assetId, window] as const,
+  telemetryAll: ['telemetry'] as const,
+  history: (assetId: string) => ['history', assetId] as const,
+  faultReports: ['faultReports'] as const,
+  faultReportList: (f: FaultReportFilter = {}) => ['faultReports', f] as const,
+  workOrders: ['workOrders'] as const,
+  workOrderList: (f: WorkOrderFilter = {}) => ['workOrders', 'list', f] as const,
+  workOrderDetail: (id: string) => ['workOrders', 'detail', id] as const,
+  approvalsPending: ['approvals', 'pending'] as const,
+  approvalsHistory: ['approvals', 'history'] as const,
+  approvals: ['approvals'] as const,
+  audit: (entityId?: string) => ['audit', entityId ?? null] as const,
+  parts: (f: PartFilter = {}) => ['inventory', 'parts', f] as const,
+  inventory: ['inventory'] as const,
+  inventoryCheck: (assetId: string, faultCategory: string) => ['inventory', 'check', assetId, faultCategory] as const,
+  knowledgeSearch: (body: unknown) => ['knowledge', 'search', body] as const,
+  sopDocument: (sopCode: string) => ['knowledge', 'document', sopCode] as const,
+  sopDocuments: ['knowledge', 'documents'] as const,
+  analytics: ['analytics'] as const,
+};

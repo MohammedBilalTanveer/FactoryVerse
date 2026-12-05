@@ -1,0 +1,11 @@
+{
+  "note": "Acceptance thresholds fixed BEFORE any ranking/normalisation change (set from the 20-case baseline run and the product need: a wrong first citation in a maintenance procedure is worse than no citation). KEYWORD_ONLY must meet them on the full set; heldout is the subset written up front and not inspected while tuning. Hybrid thresholds apply only to a real-embedding run.",
+  "keywordOnly": {
+    "all":     {"hit@1": 0.85, "hit@3": 0.90, "mrr": 0.88, "sectionAccuracy": 0.85, "pageAccuracy": 0.85, "trapPassRate": 1.0, "forbiddenCitations": 0, "filterViolations": 0},
+    "heldout": {"hit@3": 0.80, "trapPassRate": 1.0, "forbiddenCitations": 0, "filterViolations": 0},
+    "baseline20": {"hit@3": 0.889, "trapPassRate": 1.0, "forbiddenCitations": 0, "filterViolations": 0}
+  },
+  "hybrid": {
+    "all": {"hit@3": 0.92, "mrr": 0.90, "trapPassRate": 1.0, "forbiddenCitations": 0, "filterViolations": 0}
+  }
+}

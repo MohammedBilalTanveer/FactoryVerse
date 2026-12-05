@@ -1,0 +1,1113 @@
+{
+  "$comment": "THE asset registry. Single source of truth for equipment identity, location and telemetry definitions. assetId (= asset tag) is the stable primary key everywhere: database, API, 3D scene, voice agent, work orders and audit logs. Positions are metres in the plant frame defined in factory_layout.json; position is the centre of the footprint at floor level; rotation is degrees (Euler XYZ). The backend seeds the database from this file; the frontend and agents read assets from the backend API, never from a copy.",
+  "version": "1.0.0",
+  "assets": [
+    {
+      "assetId": "CNC-A01",
+      "name": "CNC Milling Centre A",
+      "equipmentType": "CNC_MILLING",
+      "zoneId": "MACHINING_HALL",
+      "productionLineId": "CNC_CELL_A",
+      "description": "3-axis vertical machining centre with 24-tool carousel and enclosed guarding.",
+      "makeModel": "Generic VMC-850 (illustrative)",
+      "position": {
+        "x": -38,
+        "y": 0,
+        "z": -18
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "footprint": {
+        "width": 3.4,
+        "depth": 2.8,
+        "height": 2.9
+      },
+      "modelKey": "cnc_vertical_machining_centre",
+      "interactionRadius": 3.5,
+      "navNodeId": "APP_CNC_A01",
+      "viewPosition": {
+        "x": -34.5,
+        "y": 2.4,
+        "z": -11.5
+      },
+      "aliases": [
+        {
+          "alias": "CNC A",
+          "languageCode": "en",
+          "aliasType": "SHORT_NAME"
+        },
+        {
+          "alias": "CNC Milling Centre",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "milling centre",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "milling machine",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "VMC",
+          "languageCode": "en",
+          "aliasType": "ABBREVIATION"
+        },
+        {
+          "alias": "CNC A zero one",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_TAG"
+        },
+        {
+          "alias": "milling machine alli",
+          "languageCode": "kn-Latn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "milling machine mein",
+          "languageCode": "hi-Latn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "ಮಿಲ್ಲಿಂಗ್ ಮೆಷಿನ್",
+          "languageCode": "kn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "ಸಿಎನ್‌ಸಿ ಮಿಲ್ಲಿಂಗ್",
+          "languageCode": "kn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "मिलिंग मशीन",
+          "languageCode": "hi",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "सीएनसी मिलिंग",
+          "languageCode": "hi",
+          "aliasType": "SPOKEN_NAME"
+        }
+      ],
+      "sopCodes": [
+        "SOP-CNC-014",
+        "SOP-GEN-001"
+      ],
+      "status": "OPERATIONAL"
+    },
+    {
+      "assetId": "CNC-B02",
+      "name": "CNC Turning Centre B",
+      "equipmentType": "CNC_TURNING",
+      "zoneId": "MACHINING_HALL",
+      "productionLineId": "CNC_CELL_B",
+      "description": "Slant-bed CNC turning centre with 12-station turret and bar feeder.",
+      "makeModel": "Generic SL-400 (illustrative)",
+      "position": {
+        "x": -25,
+        "y": 0,
+        "z": -18
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "footprint": {
+        "width": 4.2,
+        "depth": 2.2,
+        "height": 2.3
+      },
+      "modelKey": "cnc_turning_centre",
+      "interactionRadius": 3.5,
+      "navNodeId": "APP_CNC_B02",
+      "viewPosition": {
+        "x": -21.5,
+        "y": 2.3,
+        "z": -12
+      },
+      "aliases": [
+        {
+          "alias": "CNC B",
+          "languageCode": "en",
+          "aliasType": "SHORT_NAME"
+        },
+        {
+          "alias": "CNC lathe",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "turning centre",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "lathe",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "lathe machine alli",
+          "languageCode": "kn-Latn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "lathe machine mein",
+          "languageCode": "hi-Latn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "ಲೇತ್ ಮೆಷಿನ್",
+          "languageCode": "kn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "ಟರ್ನಿಂಗ್ ಸೆಂಟರ್",
+          "languageCode": "kn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "लेथ मशीन",
+          "languageCode": "hi",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "खराद मशीन",
+          "languageCode": "hi",
+          "aliasType": "SPOKEN_NAME"
+        }
+      ],
+      "sopCodes": [
+        "SOP-CNC-014",
+        "SOP-GEN-001"
+      ],
+      "status": "OPERATIONAL"
+    },
+    {
+      "assetId": "HYD-P01",
+      "name": "Hydraulic Press Station",
+      "equipmentType": "HYDRAULIC_PRESS",
+      "zoneId": "ASSEMBLY_HALL",
+      "productionLineId": "PRESS_LINE_1",
+      "description": "200-tonne H-frame hydraulic press with light-curtain guarding and power pack.",
+      "makeModel": "Generic HP-200 (illustrative)",
+      "position": {
+        "x": 2,
+        "y": 0,
+        "z": -20
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "footprint": {
+        "width": 2.6,
+        "depth": 2.2,
+        "height": 4.2
+      },
+      "modelKey": "hydraulic_press_h_frame",
+      "interactionRadius": 3.5,
+      "navNodeId": "APP_HYD_P01",
+      "viewPosition": {
+        "x": 6,
+        "y": 2.8,
+        "z": -13.5
+      },
+      "aliases": [
+        {
+          "alias": "hydraulic press",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "press",
+          "languageCode": "en",
+          "aliasType": "SHORT_NAME"
+        },
+        {
+          "alias": "press station",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "press machine",
+          "languageCode": "kn-Latn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "ಹೈಡ್ರಾಲಿಕ್ ಪ್ರೆಸ್",
+          "languageCode": "kn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "ಪ್ರೆಸ್ ಮೆಷಿನ್",
+          "languageCode": "kn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "हाइड्रोलिक प्रेस",
+          "languageCode": "hi",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "प्रेस मशीन",
+          "languageCode": "hi",
+          "aliasType": "SPOKEN_NAME"
+        }
+      ],
+      "sopCodes": [
+        "SOP-HYD-003",
+        "SOP-GEN-001"
+      ],
+      "status": "OPERATIONAL"
+    },
+    {
+      "assetId": "CONV-P01",
+      "name": "Main Conveyor Line",
+      "equipmentType": "CONVEYOR",
+      "zoneId": "ASSEMBLY_HALL",
+      "productionLineId": "FINAL_ASSEMBLY_LINE",
+      "description": "20 m powered belt and roller transfer conveyor with drive unit at the east end.",
+      "makeModel": "Generic BC-1200 (illustrative)",
+      "position": {
+        "x": 16,
+        "y": 0,
+        "z": -8
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "footprint": {
+        "width": 20.0,
+        "depth": 1.2,
+        "height": 1.0
+      },
+      "modelKey": "belt_conveyor_line",
+      "interactionRadius": 6.0,
+      "navNodeId": "APP_CONV_P01",
+      "viewPosition": {
+        "x": 16,
+        "y": 3.2,
+        "z": -1.5
+      },
+      "aliases": [
+        {
+          "alias": "main conveyor",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "conveyor",
+          "languageCode": "en",
+          "aliasType": "SHORT_NAME"
+        },
+        {
+          "alias": "conveyor line",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "belt",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "belt line",
+          "languageCode": "hi-Latn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "ಕನ್ವೇಯರ್ ಬೆಲ್ಟ್",
+          "languageCode": "kn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "ಕನ್ವೇಯರ್",
+          "languageCode": "kn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "कन्वेयर बेल्ट",
+          "languageCode": "hi",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "कन्वेयर",
+          "languageCode": "hi",
+          "aliasType": "SPOKEN_NAME"
+        }
+      ],
+      "sopCodes": [
+        "SOP-CONV-005",
+        "SOP-GEN-001"
+      ],
+      "status": "OPERATIONAL"
+    },
+    {
+      "assetId": "ROB-W01",
+      "name": "Robotic Welding Cell",
+      "equipmentType": "WELDING_ROBOT",
+      "zoneId": "WELDING_FABRICATION",
+      "productionLineId": "WELD_CELL_1",
+      "description": "Fenced 6-axis MIG welding robot cell with two-station turntable positioner and fume extraction.",
+      "makeModel": "Generic RW-6 (illustrative)",
+      "position": {
+        "x": 39,
+        "y": 0,
+        "z": -17
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "footprint": {
+        "width": 6.0,
+        "depth": 6.0,
+        "height": 3.0
+      },
+      "modelKey": "robotic_welding_cell",
+      "interactionRadius": 4.5,
+      "navNodeId": "APP_ROB_W01",
+      "viewPosition": {
+        "x": 43,
+        "y": 3.2,
+        "z": -9
+      },
+      "aliases": [
+        {
+          "alias": "welding robot",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "welding cell",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "robot welder",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "weld robot",
+          "languageCode": "en",
+          "aliasType": "SHORT_NAME"
+        },
+        {
+          "alias": "welding robot alli",
+          "languageCode": "kn-Latn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "ವೆಲ್ಡಿಂಗ್ ರೋಬೋಟ್",
+          "languageCode": "kn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "ವೆಲ್ಡಿಂಗ್ ಸೆಲ್",
+          "languageCode": "kn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "वेल्डिंग रोबोट",
+          "languageCode": "hi",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "वेल्डिंग सेल",
+          "languageCode": "hi",
+          "aliasType": "SPOKEN_NAME"
+        }
+      ],
+      "sopCodes": [
+        "SOP-ROB-007",
+        "SOP-GEN-001"
+      ],
+      "status": "OPERATIONAL"
+    },
+    {
+      "assetId": "UTIL-C01",
+      "name": "Air Compressor Unit",
+      "equipmentType": "AIR_COMPRESSOR",
+      "zoneId": "UTILITIES_BUILDING",
+      "productionLineId": null,
+      "description": "37 kW rotary screw compressor with vertical air receiver and refrigerated dryer.",
+      "makeModel": "Generic RS-37 (illustrative)",
+      "position": {
+        "x": 59,
+        "y": 0,
+        "z": -22
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "footprint": {
+        "width": 3.0,
+        "depth": 1.8,
+        "height": 2.0
+      },
+      "modelKey": "rotary_screw_compressor",
+      "interactionRadius": 3.0,
+      "navNodeId": "APP_UTIL_C01",
+      "viewPosition": {
+        "x": 61.5,
+        "y": 2.2,
+        "z": -16
+      },
+      "aliases": [
+        {
+          "alias": "air compressor",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "compressor",
+          "languageCode": "en",
+          "aliasType": "SHORT_NAME"
+        },
+        {
+          "alias": "compressor unit",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "hawa compressor",
+          "languageCode": "hi-Latn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "ಏರ್ ಕಂಪ್ರೆಸರ್",
+          "languageCode": "kn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "ಕಂಪ್ರೆಸರ್",
+          "languageCode": "kn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "एयर कंप्रेसर",
+          "languageCode": "hi",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "कंप्रेसर",
+          "languageCode": "hi",
+          "aliasType": "SPOKEN_NAME"
+        }
+      ],
+      "sopCodes": [
+        "SOP-UTIL-011",
+        "SOP-GEN-001"
+      ],
+      "status": "OPERATIONAL"
+    },
+    {
+      "assetId": "PACK-R01",
+      "name": "Automated Packaging Robot",
+      "equipmentType": "PACKAGING_ROBOT",
+      "zoneId": "PACKAGING_DISPATCH",
+      "productionLineId": "PACK_LINE_1",
+      "description": "4-axis palletising robot with vacuum gripper, infeed conveyor and pallet stations.",
+      "makeModel": "Generic PR-4 (illustrative)",
+      "position": {
+        "x": 35,
+        "y": 0,
+        "z": 20
+      },
+      "rotation": {
+        "x": 0,
+        "y": 180,
+        "z": 0
+      },
+      "footprint": {
+        "width": 5.0,
+        "depth": 5.0,
+        "height": 3.0
+      },
+      "modelKey": "palletising_robot_cell",
+      "interactionRadius": 4.0,
+      "navNodeId": "APP_PACK_R01",
+      "viewPosition": {
+        "x": 39,
+        "y": 3.0,
+        "z": 12.5
+      },
+      "aliases": [
+        {
+          "alias": "packaging robot",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "packing robot",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "palletiser",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "palletizer",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "packing machine",
+          "languageCode": "hi-Latn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "ಪ್ಯಾಕಿಂಗ್ ರೋಬೋಟ್",
+          "languageCode": "kn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "ಪ್ಯಾಕೇಜಿಂಗ್ ರೋಬೋಟ್",
+          "languageCode": "kn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "पैकिंग रोबोट",
+          "languageCode": "hi",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "पैकेजिंग रोबोट",
+          "languageCode": "hi",
+          "aliasType": "SPOKEN_NAME"
+        }
+      ],
+      "sopCodes": [
+        "SOP-PACK-002",
+        "SOP-GEN-001"
+      ],
+      "status": "OPERATIONAL"
+    },
+    {
+      "assetId": "QC-I01",
+      "name": "Quality Inspection Station",
+      "equipmentType": "INSPECTION_STATION",
+      "zoneId": "QUALITY_INSPECTION",
+      "productionLineId": "QC_LAB",
+      "description": "Bridge-type coordinate measuring machine on granite table with touch probe.",
+      "makeModel": "Generic CMM-7106 (illustrative)",
+      "position": {
+        "x": -37,
+        "y": 0,
+        "z": 20
+      },
+      "rotation": {
+        "x": 0,
+        "y": 180,
+        "z": 0
+      },
+      "footprint": {
+        "width": 3.0,
+        "depth": 2.2,
+        "height": 2.8
+      },
+      "modelKey": "bridge_cmm",
+      "interactionRadius": 3.0,
+      "navNodeId": "APP_QC_I01",
+      "viewPosition": {
+        "x": -34,
+        "y": 2.2,
+        "z": 14
+      },
+      "aliases": [
+        {
+          "alias": "CMM",
+          "languageCode": "en",
+          "aliasType": "ABBREVIATION"
+        },
+        {
+          "alias": "inspection station",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "quality station",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "measuring machine",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "quality check machine",
+          "languageCode": "hi-Latn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "ಗುಣಮಟ್ಟ ತಪಾಸಣೆ",
+          "languageCode": "kn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "ಇನ್ಸ್‌ಪೆಕ್ಷನ್ ಸ್ಟೇಷನ್",
+          "languageCode": "kn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "गुणवत्ता जांच",
+          "languageCode": "hi",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "इंस्पेक्शन स्टेशन",
+          "languageCode": "hi",
+          "aliasType": "SPOKEN_NAME"
+        }
+      ],
+      "sopCodes": [
+        "SOP-QC-004",
+        "SOP-GEN-001"
+      ],
+      "status": "OPERATIONAL"
+    },
+    {
+      "assetId": "MAT-H01",
+      "name": "Material Handling Equipment",
+      "equipmentType": "MATERIAL_HANDLING",
+      "zoneId": "SPARE_PARTS_WAREHOUSE",
+      "productionLineId": null,
+      "description": "Electric reach truck (1.6 t) parked at its charging bay beside warehouse racking.",
+      "makeModel": "Generic RT-16 (illustrative)",
+      "position": {
+        "x": 8,
+        "y": 0,
+        "z": 19
+      },
+      "rotation": {
+        "x": 0,
+        "y": 180,
+        "z": 0
+      },
+      "footprint": {
+        "width": 1.3,
+        "depth": 2.6,
+        "height": 2.4
+      },
+      "modelKey": "electric_reach_truck",
+      "interactionRadius": 3.0,
+      "navNodeId": "APP_MAT_H01",
+      "viewPosition": {
+        "x": 11,
+        "y": 2.2,
+        "z": 13
+      },
+      "aliases": [
+        {
+          "alias": "forklift",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "reach truck",
+          "languageCode": "en",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "material handling",
+          "languageCode": "en",
+          "aliasType": "SHORT_NAME"
+        },
+        {
+          "alias": "forklift gaadi",
+          "languageCode": "hi-Latn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "ಫೋರ್ಕ್‌ಲಿಫ್ಟ್",
+          "languageCode": "kn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "ಫೋರ್ಕ್ ಲಿಫ್ಟ್",
+          "languageCode": "kn",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "फोर्कलिफ्ट",
+          "languageCode": "hi",
+          "aliasType": "SPOKEN_NAME"
+        },
+        {
+          "alias": "फोर्क लिफ्ट",
+          "languageCode": "hi",
+          "aliasType": "SPOKEN_NAME"
+        }
+      ],
+      "sopCodes": [
+        "SOP-MAT-006",
+        "SOP-GEN-001"
+      ],
+      "status": "OPERATIONAL"
+    }
+  ],
+  "telemetryDefinitions": {
+    "$comment": "Illustrative, configurable thresholds per equipment type. Not universal engineering limits. direction HIGH = alarm when value >= threshold; LOW = alarm when value <= threshold; NONE = informational.",
+    "CNC_MILLING": [
+      {
+        "metricKey": "spindle_vibration",
+        "label": "Spindle vibration",
+        "unit": "mm/s",
+        "direction": "HIGH",
+        "warn": 4.5,
+        "crit": 7.1
+      },
+      {
+        "metricKey": "spindle_temperature",
+        "label": "Spindle temperature",
+        "unit": "°C",
+        "direction": "HIGH",
+        "warn": 65,
+        "crit": 80
+      },
+      {
+        "metricKey": "spindle_load",
+        "label": "Spindle load",
+        "unit": "%",
+        "direction": "HIGH",
+        "warn": 85,
+        "crit": 95
+      },
+      {
+        "metricKey": "spindle_speed",
+        "label": "Spindle speed",
+        "unit": "rpm",
+        "direction": "NONE",
+        "warn": null,
+        "crit": null
+      },
+      {
+        "metricKey": "operating_hours",
+        "label": "Operating hours",
+        "unit": "h",
+        "direction": "NONE",
+        "warn": null,
+        "crit": null
+      }
+    ],
+    "CNC_TURNING": [
+      {
+        "metricKey": "chuck_vibration",
+        "label": "Chuck vibration",
+        "unit": "mm/s",
+        "direction": "HIGH",
+        "warn": 4.5,
+        "crit": 7.1
+      },
+      {
+        "metricKey": "spindle_temperature",
+        "label": "Spindle temperature",
+        "unit": "°C",
+        "direction": "HIGH",
+        "warn": 65,
+        "crit": 80
+      },
+      {
+        "metricKey": "coolant_temperature",
+        "label": "Coolant temperature",
+        "unit": "°C",
+        "direction": "HIGH",
+        "warn": 30,
+        "crit": 38
+      },
+      {
+        "metricKey": "spindle_load",
+        "label": "Spindle load",
+        "unit": "%",
+        "direction": "HIGH",
+        "warn": 85,
+        "crit": 95
+      },
+      {
+        "metricKey": "operating_hours",
+        "label": "Operating hours",
+        "unit": "h",
+        "direction": "NONE",
+        "warn": null,
+        "crit": null
+      }
+    ],
+    "HYDRAULIC_PRESS": [
+      {
+        "metricKey": "hydraulic_pressure",
+        "label": "Hydraulic pressure",
+        "unit": "bar",
+        "direction": "HIGH",
+        "warn": 230,
+        "crit": 250
+      },
+      {
+        "metricKey": "oil_temperature",
+        "label": "Oil temperature",
+        "unit": "°C",
+        "direction": "HIGH",
+        "warn": 55,
+        "crit": 65
+      },
+      {
+        "metricKey": "pump_vibration",
+        "label": "Pump vibration",
+        "unit": "mm/s",
+        "direction": "HIGH",
+        "warn": 4.5,
+        "crit": 7.1
+      },
+      {
+        "metricKey": "stroke_count",
+        "label": "Strokes today",
+        "unit": "strokes",
+        "direction": "NONE",
+        "warn": null,
+        "crit": null
+      }
+    ],
+    "CONVEYOR": [
+      {
+        "metricKey": "belt_speed",
+        "label": "Belt speed",
+        "unit": "m/s",
+        "direction": "LOW",
+        "warn": 0.8,
+        "crit": 0.3
+      },
+      {
+        "metricKey": "motor_current",
+        "label": "Drive motor current",
+        "unit": "A",
+        "direction": "HIGH",
+        "warn": 18,
+        "crit": 22
+      },
+      {
+        "metricKey": "drive_temperature",
+        "label": "Drive temperature",
+        "unit": "°C",
+        "direction": "HIGH",
+        "warn": 60,
+        "crit": 75
+      }
+    ],
+    "WELDING_ROBOT": [
+      {
+        "metricKey": "torch_coolant_temperature",
+        "label": "Torch coolant temperature",
+        "unit": "°C",
+        "direction": "HIGH",
+        "warn": 40,
+        "crit": 50
+      },
+      {
+        "metricKey": "joint_motor_temperature",
+        "label": "Joint motor temperature",
+        "unit": "°C",
+        "direction": "HIGH",
+        "warn": 65,
+        "crit": 80
+      },
+      {
+        "metricKey": "arc_current",
+        "label": "Arc current",
+        "unit": "A",
+        "direction": "HIGH",
+        "warn": 320,
+        "crit": 360
+      },
+      {
+        "metricKey": "wire_feed_rate",
+        "label": "Wire feed rate",
+        "unit": "m/min",
+        "direction": "NONE",
+        "warn": null,
+        "crit": null
+      }
+    ],
+    "AIR_COMPRESSOR": [
+      {
+        "metricKey": "discharge_pressure",
+        "label": "Discharge pressure",
+        "unit": "bar",
+        "direction": "HIGH",
+        "warn": 8.6,
+        "crit": 9.2
+      },
+      {
+        "metricKey": "pressure_fluctuation",
+        "label": "Pressure fluctuation (peak-to-peak)",
+        "unit": "bar",
+        "direction": "HIGH",
+        "warn": 0.4,
+        "crit": 0.8
+      },
+      {
+        "metricKey": "discharge_temperature",
+        "label": "Discharge temperature",
+        "unit": "°C",
+        "direction": "HIGH",
+        "warn": 95,
+        "crit": 105
+      },
+      {
+        "metricKey": "motor_current",
+        "label": "Motor current",
+        "unit": "A",
+        "direction": "HIGH",
+        "warn": 72,
+        "crit": 80
+      }
+    ],
+    "PACKAGING_ROBOT": [
+      {
+        "metricKey": "cycle_rate",
+        "label": "Cycle rate",
+        "unit": "picks/min",
+        "direction": "LOW",
+        "warn": 25,
+        "crit": 15
+      },
+      {
+        "metricKey": "vacuum_level",
+        "label": "Gripper vacuum",
+        "unit": "%",
+        "direction": "LOW",
+        "warn": 70,
+        "crit": 55
+      },
+      {
+        "metricKey": "joint_temperature",
+        "label": "Joint temperature",
+        "unit": "°C",
+        "direction": "HIGH",
+        "warn": 60,
+        "crit": 75
+      }
+    ],
+    "INSPECTION_STATION": [
+      {
+        "metricKey": "probe_temperature_drift",
+        "label": "Probe temperature drift",
+        "unit": "°C",
+        "direction": "HIGH",
+        "warn": 0.8,
+        "crit": 1.5
+      },
+      {
+        "metricKey": "air_bearing_pressure",
+        "label": "Air bearing pressure",
+        "unit": "bar",
+        "direction": "LOW",
+        "warn": 4.0,
+        "crit": 3.5
+      },
+      {
+        "metricKey": "measurement_uncertainty",
+        "label": "Measurement uncertainty",
+        "unit": "µm",
+        "direction": "HIGH",
+        "warn": 3.0,
+        "crit": 5.0
+      }
+    ],
+    "MATERIAL_HANDLING": [
+      {
+        "metricKey": "battery_soc",
+        "label": "Battery state of charge",
+        "unit": "%",
+        "direction": "LOW",
+        "warn": 25,
+        "crit": 10
+      },
+      {
+        "metricKey": "hydraulic_pressure",
+        "label": "Lift hydraulic pressure",
+        "unit": "bar",
+        "direction": "HIGH",
+        "warn": 190,
+        "crit": 210
+      },
+      {
+        "metricKey": "drive_motor_temperature",
+        "label": "Drive motor temperature",
+        "unit": "°C",
+        "direction": "HIGH",
+        "warn": 70,
+        "crit": 85
+      }
+    ]
+  },
+  "demoScenario": {
+    "id": "demo-default",
+    "$comment": "Deterministic simulated scenario. 'target' is the steady-state value the simulator converges to (with seeded noise of +/- noisePct). Metrics not listed use a NORMAL baseline chosen by the simulator below the warn threshold.",
+    "seed": 20261204,
+    "overrides": [
+      {
+        "assetId": "CNC-A01",
+        "metricKey": "spindle_vibration",
+        "start": 2.1,
+        "target": 6.2,
+        "noisePct": 3,
+        "note": "Rising spindle vibration over 24 h -> WARNING"
+      },
+      {
+        "assetId": "CNC-A01",
+        "metricKey": "spindle_temperature",
+        "start": 48,
+        "target": 61,
+        "noisePct": 2
+      },
+      {
+        "assetId": "ROB-W01",
+        "metricKey": "torch_coolant_temperature",
+        "start": 31,
+        "target": 44,
+        "noisePct": 2,
+        "note": "Coolant temperature high -> WARNING"
+      },
+      {
+        "assetId": "UTIL-C01",
+        "metricKey": "pressure_fluctuation",
+        "start": 0.15,
+        "target": 0.55,
+        "noisePct": 5,
+        "note": "Pressure fluctuation -> WARNING"
+      },
+      {
+        "assetId": "HYD-P01",
+        "metricKey": "pump_vibration",
+        "start": 2.4,
+        "target": 3.6,
+        "noisePct": 3,
+        "note": "Rising but still NORMAL"
+      },
+      {
+        "assetId": "MAT-H01",
+        "metricKey": "battery_soc",
+        "start": 88,
+        "target": 62,
+        "noisePct": 1
+      }
+    ]
+  }
+}

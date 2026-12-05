@@ -1,0 +1,8 @@
+# Runtime dependencies of the deployed Factory Operations Agent (Agent Runtime container).
+# Versions match the development .venv where the code was verified.
+google-cloud-aiplatform[agent_engines,adk]==2.11.0
+google-adk==2.16.0
+google-genai==2.34.0
+httpx==0.29.0
+pydantic==2.14.4
+pydantic-settings==2.16.4

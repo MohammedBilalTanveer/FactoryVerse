@@ -1,0 +1,97 @@
+import { clsx } from 'clsx';
+import { NavLink, useLocation } from 'react-router-dom';
+import { useAssets, useFactoryLayout, usePendingApprovals } from '@/hooks/queries';
+import { useAuthStore } from '@/store/authStore';
+import { useFactoryStore } from '@/store/factoryStore';
+import { can } from '@/utils/roles';
+import { focusRing } from '@/components/ui/primitives';
+import { IconChevronRight, IconFactory } from '@/components/ui/icons';
+import { AssetSearch } from './AssetSearch';
+import { EventsChip, HealthChips } from './StatusChips';
+import { UserMenu } from './UserMenu';
+
+function Breadcrumb() {
+  const layout = useFactoryLayout();
+  const assets = useAssets();
+  const location = useLocation();
+  const selectedAssetId = useFactoryStore((s) => s.selectedAssetId);
+  const poseZoneId = useFactoryStore((s) => s.cameraPose?.zoneId ?? null);
+  const onWorld = location.pathname === '/' || location.pathname.startsWith('/assets/');
+  const asset = onWorld && selectedAssetId ? assets.data?.find((a) => a.assetId === selectedAssetId) : undefined;
+  const zoneId = asset?.zoneId ?? (onWorld ? poseZoneId : null);
+  const zone = zoneId ? layout.data?.zones.find((z) => z.id === zoneId) : undefined;
+  const plant = layout.data?.site.name ?? 'FactoryVerse';
+  const crumbs = [zone?.name ?? asset?.zoneName, asset?.name].filter(Boolean) as string[];
+  return (
+    <nav aria-label="Location" className="flex min-w-0 items-center gap-1 text-[13px]">
+      <span className="truncate font-semibold text-graphite-100">{plant}</span>
+      {crumbs.map((c) => (
+        <span key={c} className="flex min-w-0 items-center gap-1 text-graphite-300">
+          <IconChevronRight size={12} className="shrink-0 text-graphite-500" />
+          <span className="truncate">{c}</span>
+        </span>
+      ))}
+    </nav>
+  );
+}
+
+function NavItem({ to, children, badge }: { to: string; children: string; badge?: number }) {
+  return (
+    <NavLink
+      to={to}
+      end={to === '/'}
+      className={({ isActive }) =>
+        clsx(
+          'relative flex h-8 items-center gap-1.5 rounded-lg px-3 text-[14px] font-medium transition-colors',
+          focusRing,
+          isActive ? 'bg-graphite-700/80 text-graphite-100 shadow-[inset_0_-2px_0_var(--color-accent-500)]' : 'text-graphite-400 hover:bg-graphite-800 hover:text-graphite-100',
+        )
+      }
+    >
+      {children}
+      {badge !== undefined && badge > 0 && (
+        <span
+          className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-status-warn px-1.5 text-[12px] font-semibold text-graphite-950 tabular-nums"
+          aria-label={`${badge} pending`}
+        >
+          {badge}
+        </span>
+      )}
+    </NavLink>
+  );
+}
+
+export function TopBar() {
+  const role = useAuthStore((s) => s.user?.role);
+  const pending = usePendingApprovals();
+  const isSupervisor = can(role, 'approve');
+  return (
+    <header className="relative z-20 flex h-14 shrink-0 items-center gap-3 border-b border-graphite-700 bg-graphite-900/90 px-4 shadow-[0_1px_0_rgb(255_255_255/0.04),0_6px_20px_rgb(0_0_0/0.25)] backdrop-blur">
+      <div className="flex min-w-0 shrink items-center gap-2.5" style={{ maxWidth: 'clamp(9rem, 17vw, 26rem)' }}>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-accent-400 to-accent-600 text-graphite-950 shadow-md shadow-accent-600/30">
+          <IconFactory size={18} />
+        </span>
+        <Breadcrumb />
+      </div>
+      <nav aria-label="Main" className="flex shrink-0 items-center gap-1">
+        <NavItem to="/">Factory World</NavItem>
+        <NavItem to="/maintenance">Maintenance</NavItem>
+        <NavItem to="/approvals" badge={isSupervisor ? pending.data?.length : undefined}>
+          Approvals
+        </NavItem>
+        <NavItem to="/inventory">Inventory</NavItem>
+        {can(role, 'viewKnowledgeLibrary') && <NavItem to="/knowledge">Knowledge</NavItem>}
+        {can(role, 'viewAnalytics') && <NavItem to="/analytics">Analytics</NavItem>}
+        {can(role, 'viewFactoryConfiguration') && <NavItem to="/configuration">Configuration</NavItem>}
+      </nav>
+      <div className="ml-auto flex min-w-0 items-center gap-2">
+        <AssetSearch />
+        <div className="hidden items-center gap-1.5 lg:flex">
+          <EventsChip />
+          <HealthChips />
+        </div>
+        <UserMenu />
+      </div>
+    </header>
+  );
+}

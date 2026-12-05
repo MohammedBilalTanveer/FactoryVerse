@@ -1,0 +1,160 @@
+{
+  "$comment": "Sample spare-parts inventory for the FactoryVerse prototype (illustrative part numbers and INR costs). Locations are racks WH-A..WH-D in the Spare Parts Warehouse zone. approvedAlternatives is the ONLY source of substitutes: the backend never infers alternatives. quantityReserved is always 0 at seed/reset; reservations are created when a work order is committed. Deliberate cases: SP-ROB-LNR-350 is OUT_OF_STOCK with approved alternative SP-ROB-LNR-350A (in stock); SP-ROB-CPM-024 is OUT_OF_STOCK with no alternative.",
+  "currency": "INR",
+  "parts": [
+    {
+      "partNumber": "SP-CNC-BRG-7014",
+      "name": "Spindle bearing set, angular contact 7014 (matched pair)",
+      "description": "Precision P4 angular-contact ball bearing pair for the front spindle bearing pack of the vertical machining centre.",
+      "quantityOnHand": 2, "unit": "set", "unitCost": 38500,
+      "location": { "warehouse": "SPARE_PARTS_WAREHOUSE", "rack": "WH-A", "shelf": "2", "bin": "04" },
+      "compatibleEquipmentTypes": ["CNC_MILLING"], "compatibleAssetIds": ["CNC-A01"],
+      "faultCategories": ["VIBRATION", "NOISE"], "recommendedQuantity": 1, "approvedAlternatives": [], "reorderLevel": 1
+    },
+    {
+      "partNumber": "SP-CNC-LUB-220",
+      "name": "Spindle bearing lubricant cartridge 400 g",
+      "description": "High-speed spindle bearing grease cartridge for the automatic spindle lubrication unit.",
+      "quantityOnHand": 12, "unit": "pcs", "unitCost": 1850,
+      "location": { "warehouse": "SPARE_PARTS_WAREHOUSE", "rack": "WH-A", "shelf": "1", "bin": "02" },
+      "compatibleEquipmentTypes": ["CNC_MILLING", "CNC_TURNING"], "compatibleAssetIds": ["CNC-A01", "CNC-B02"],
+      "faultCategories": ["VIBRATION", "NOISE", "OVERHEATING"], "recommendedQuantity": 1, "approvedAlternatives": [], "reorderLevel": 3
+    },
+    {
+      "partNumber": "SP-CNC-WPR-850",
+      "name": "Way-cover wiper strip set (X/Y axes)",
+      "description": "Polyurethane wiper strips for telescopic way covers.",
+      "quantityOnHand": 6, "unit": "set", "unitCost": 2400,
+      "location": { "warehouse": "SPARE_PARTS_WAREHOUSE", "rack": "WH-A", "shelf": "1", "bin": "05" },
+      "compatibleEquipmentTypes": ["CNC_MILLING"], "compatibleAssetIds": ["CNC-A01"],
+      "faultCategories": ["QUALITY_DEFECT", "OTHER"], "recommendedQuantity": 1, "approvedAlternatives": [], "reorderLevel": 2
+    },
+    {
+      "partNumber": "SP-HYD-SEAL-200",
+      "name": "Hydraulic cylinder seal kit (200 t main cylinder)",
+      "description": "Rod seal, piston seal, wiper and guide rings for the main press cylinder.",
+      "quantityOnHand": 3, "unit": "kit", "unitCost": 14200,
+      "location": { "warehouse": "SPARE_PARTS_WAREHOUSE", "rack": "WH-B", "shelf": "3", "bin": "01" },
+      "compatibleEquipmentTypes": ["HYDRAULIC_PRESS"], "compatibleAssetIds": ["HYD-P01"],
+      "faultCategories": ["LEAK", "PRESSURE"], "recommendedQuantity": 1, "approvedAlternatives": [], "reorderLevel": 1
+    },
+    {
+      "partNumber": "SP-HYD-PRV-250",
+      "name": "Pressure relief valve cartridge 250 bar",
+      "description": "Pilot-operated pressure relief valve cartridge for the press power pack.",
+      "quantityOnHand": 1, "unit": "pcs", "unitCost": 18600,
+      "location": { "warehouse": "SPARE_PARTS_WAREHOUSE", "rack": "WH-B", "shelf": "3", "bin": "03" },
+      "compatibleEquipmentTypes": ["HYDRAULIC_PRESS"], "compatibleAssetIds": ["HYD-P01"],
+      "faultCategories": ["PRESSURE", "NOISE"], "recommendedQuantity": 1, "approvedAlternatives": [], "reorderLevel": 1
+    },
+    {
+      "partNumber": "SP-HYD-CPL-090",
+      "name": "Pump-motor coupling spider (elastomer insert)",
+      "description": "Jaw coupling elastomer spider between the power-pack motor and hydraulic pump.",
+      "quantityOnHand": 4, "unit": "pcs", "unitCost": 1650,
+      "location": { "warehouse": "SPARE_PARTS_WAREHOUSE", "rack": "WH-B", "shelf": "2", "bin": "06" },
+      "compatibleEquipmentTypes": ["HYDRAULIC_PRESS"], "compatibleAssetIds": ["HYD-P01"],
+      "faultCategories": ["VIBRATION", "NOISE"], "recommendedQuantity": 1, "approvedAlternatives": [], "reorderLevel": 2
+    },
+    {
+      "partNumber": "SP-CONV-BLT-1200",
+      "name": "Conveyor drive belt 1200 mm wide",
+      "description": "PVC carcass drive belt section for the main transfer conveyor.",
+      "quantityOnHand": 2, "unit": "pcs", "unitCost": 21500,
+      "location": { "warehouse": "SPARE_PARTS_WAREHOUSE", "rack": "WH-C", "shelf": "1", "bin": "01" },
+      "compatibleEquipmentTypes": ["CONVEYOR"], "compatibleAssetIds": ["CONV-P01"],
+      "faultCategories": ["STOPPAGE", "NOISE"], "recommendedQuantity": 1, "approvedAlternatives": [], "reorderLevel": 1
+    },
+    {
+      "partNumber": "SP-CONV-IDL-060",
+      "name": "Belt tracking idler roller 60 mm",
+      "description": "Self-aligning tracking idler for belt drift correction.",
+      "quantityOnHand": 5, "unit": "pcs", "unitCost": 4300,
+      "location": { "warehouse": "SPARE_PARTS_WAREHOUSE", "rack": "WH-C", "shelf": "2", "bin": "03" },
+      "compatibleEquipmentTypes": ["CONVEYOR"], "compatibleAssetIds": ["CONV-P01"],
+      "faultCategories": ["STOPPAGE", "NOISE"], "recommendedQuantity": 1, "approvedAlternatives": [], "reorderLevel": 2
+    },
+    {
+      "partNumber": "SP-ROB-LNR-350",
+      "name": "Welding torch liner 3.5 m (OEM)",
+      "description": "Steel wire liner for 1.0-1.2 mm solid wire, 3.5 m torch cable.",
+      "quantityOnHand": 0, "unit": "pcs", "unitCost": 3200,
+      "location": { "warehouse": "SPARE_PARTS_WAREHOUSE", "rack": "WH-D", "shelf": "1", "bin": "02" },
+      "compatibleEquipmentTypes": ["WELDING_ROBOT"], "compatibleAssetIds": ["ROB-W01"],
+      "faultCategories": ["QUALITY_DEFECT", "STOPPAGE"], "recommendedQuantity": 1,
+      "approvedAlternatives": ["SP-ROB-LNR-350A"], "reorderLevel": 2
+    },
+    {
+      "partNumber": "SP-ROB-LNR-350A",
+      "name": "Welding torch liner 3.5 m (approved equivalent)",
+      "description": "Engineering-approved equivalent liner for the robotic MIG torch (same bore and length).",
+      "quantityOnHand": 4, "unit": "pcs", "unitCost": 2900,
+      "location": { "warehouse": "SPARE_PARTS_WAREHOUSE", "rack": "WH-D", "shelf": "1", "bin": "03" },
+      "compatibleEquipmentTypes": ["WELDING_ROBOT"], "compatibleAssetIds": ["ROB-W01"],
+      "faultCategories": ["QUALITY_DEFECT", "STOPPAGE"], "recommendedQuantity": 1, "approvedAlternatives": [], "reorderLevel": 1
+    },
+    {
+      "partNumber": "SP-ROB-CPM-024",
+      "name": "Torch coolant recirculation pump 24 V",
+      "description": "Coolant pump for the water-cooled welding torch circuit.",
+      "quantityOnHand": 0, "unit": "pcs", "unitCost": 27800,
+      "location": { "warehouse": "SPARE_PARTS_WAREHOUSE", "rack": "WH-D", "shelf": "2", "bin": "01" },
+      "compatibleEquipmentTypes": ["WELDING_ROBOT"], "compatibleAssetIds": ["ROB-W01"],
+      "faultCategories": ["OVERHEATING"], "recommendedQuantity": 1, "approvedAlternatives": [], "reorderLevel": 1
+    },
+    {
+      "partNumber": "SP-ROB-HSE-010",
+      "name": "Torch coolant hose assembly 10 mm",
+      "description": "Reinforced coolant supply/return hose with quick couplings.",
+      "quantityOnHand": 6, "unit": "pcs", "unitCost": 1450,
+      "location": { "warehouse": "SPARE_PARTS_WAREHOUSE", "rack": "WH-D", "shelf": "2", "bin": "04" },
+      "compatibleEquipmentTypes": ["WELDING_ROBOT"], "compatibleAssetIds": ["ROB-W01"],
+      "faultCategories": ["OVERHEATING", "LEAK"], "recommendedQuantity": 2, "approvedAlternatives": [], "reorderLevel": 2
+    },
+    {
+      "partNumber": "SP-UTIL-IVK-037",
+      "name": "Compressor inlet (unloader) valve kit",
+      "description": "Inlet valve service kit with piston, seals and spring for the 37 kW screw compressor.",
+      "quantityOnHand": 2, "unit": "kit", "unitCost": 16900,
+      "location": { "warehouse": "SPARE_PARTS_WAREHOUSE", "rack": "WH-C", "shelf": "3", "bin": "02" },
+      "compatibleEquipmentTypes": ["AIR_COMPRESSOR"], "compatibleAssetIds": ["UTIL-C01"],
+      "faultCategories": ["PRESSURE"], "recommendedQuantity": 1, "approvedAlternatives": [], "reorderLevel": 1
+    },
+    {
+      "partNumber": "SP-UTIL-PSW-010",
+      "name": "Pressure switch 4-10 bar",
+      "description": "Adjustable pressure switch for load/unload control.",
+      "quantityOnHand": 3, "unit": "pcs", "unitCost": 3600,
+      "location": { "warehouse": "SPARE_PARTS_WAREHOUSE", "rack": "WH-C", "shelf": "3", "bin": "04" },
+      "compatibleEquipmentTypes": ["AIR_COMPRESSOR"], "compatibleAssetIds": ["UTIL-C01"],
+      "faultCategories": ["PRESSURE", "ELECTRICAL"], "recommendedQuantity": 1, "approvedAlternatives": [], "reorderLevel": 1
+    },
+    {
+      "partNumber": "SP-PACK-VAC-080",
+      "name": "Vacuum cup set (8 bellows cups, 80 mm)",
+      "description": "Nitrile bellows suction cups for the palletiser vacuum gripper.",
+      "quantityOnHand": 10, "unit": "set", "unitCost": 5200,
+      "location": { "warehouse": "SPARE_PARTS_WAREHOUSE", "rack": "WH-B", "shelf": "1", "bin": "02" },
+      "compatibleEquipmentTypes": ["PACKAGING_ROBOT"], "compatibleAssetIds": ["PACK-R01"],
+      "faultCategories": ["STOPPAGE", "OTHER"], "recommendedQuantity": 1, "approvedAlternatives": [], "reorderLevel": 2
+    },
+    {
+      "partNumber": "SP-QC-STY-020",
+      "name": "CMM probe stylus M2 ruby ball 20 mm",
+      "description": "Ruby ball stylus, 2 mm ball, 20 mm length, for the bridge CMM touch probe.",
+      "quantityOnHand": 5, "unit": "pcs", "unitCost": 6800,
+      "location": { "warehouse": "SPARE_PARTS_WAREHOUSE", "rack": "WH-A", "shelf": "3", "bin": "01" },
+      "compatibleEquipmentTypes": ["INSPECTION_STATION"], "compatibleAssetIds": ["QC-I01"],
+      "faultCategories": ["QUALITY_DEFECT"], "recommendedQuantity": 1, "approvedAlternatives": [], "reorderLevel": 2
+    },
+    {
+      "partNumber": "SP-MAT-HSE-016",
+      "name": "Reach-truck lift hydraulic hose 16 mm",
+      "description": "High-pressure lift cylinder supply hose assembly for the 1.6 t reach truck.",
+      "quantityOnHand": 2, "unit": "pcs", "unitCost": 4100,
+      "location": { "warehouse": "SPARE_PARTS_WAREHOUSE", "rack": "WH-D", "shelf": "3", "bin": "02" },
+      "compatibleEquipmentTypes": ["MATERIAL_HANDLING"], "compatibleAssetIds": ["MAT-H01"],
+      "faultCategories": ["LEAK", "PRESSURE"], "recommendedQuantity": 1, "approvedAlternatives": [], "reorderLevel": 1
+    }
+  ]
+}

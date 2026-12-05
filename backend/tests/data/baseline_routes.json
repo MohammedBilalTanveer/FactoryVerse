@@ -1,0 +1,369 @@
+{
+ "DOOR_WEST->CNC-A01": {
+  "nodeIds": [
+   "DOOR_WEST",
+   "AISLE_W37",
+   "AISLE_W31",
+   "MH_ENTRY",
+   "MH_CENTER",
+   "APP_CNC_A01"
+  ],
+  "distanceM": 37.28
+ },
+ "DOOR_WEST->CNC-B02": {
+  "nodeIds": [
+   "DOOR_WEST",
+   "AISLE_W37",
+   "AISLE_W31",
+   "MH_ENTRY",
+   "MH_CENTER",
+   "APP_CNC_B02"
+  ],
+  "distanceM": 36.5
+ },
+ "DOOR_WEST->HYD-P01": {
+  "nodeIds": [
+   "DOOR_WEST",
+   "AISLE_W37",
+   "AISLE_W31",
+   "AISLE_W17",
+   "AISLE_00",
+   "AH_ENTRY_W",
+   "AH_INNER_W",
+   "APP_HYD_P01"
+  ],
+  "distanceM": 65.67
+ },
+ "DOOR_WEST->CONV-P01": {
+  "nodeIds": [
+   "DOOR_WEST",
+   "AISLE_W37",
+   "AISLE_W31",
+   "AISLE_W17",
+   "AISLE_00",
+   "AH_ENTRY_W",
+   "AH_INNER_W",
+   "APP_CONV_P01"
+  ],
+  "distanceM": 70.01
+ },
+ "DOOR_WEST->ROB-W01": {
+  "nodeIds": [
+   "DOOR_WEST",
+   "AISLE_W37",
+   "AISLE_W31",
+   "AISLE_W17",
+   "AISLE_00",
+   "AISLE_E08",
+   "AISLE_E16",
+   "AISLE_E35",
+   "AISLE_E39",
+   "WB_ENTRY",
+   "APP_ROB_W01"
+  ],
+  "distanceM": 100.5
+ },
+ "DOOR_WEST->UTIL-C01": {
+  "nodeIds": [
+   "DOOR_WEST",
+   "AISLE_W37",
+   "AISLE_W31",
+   "AISLE_W17",
+   "AISLE_00",
+   "AISLE_E08",
+   "AISLE_E16",
+   "AISLE_E35",
+   "AISLE_E39",
+   "DOOR_EAST",
+   "YARD_EAST",
+   "UTIL_ENTRY",
+   "APP_UTIL_C01"
+  ],
+  "distanceM": 125.5
+ },
+ "DOOR_WEST->PACK-R01": {
+  "nodeIds": [
+   "DOOR_WEST",
+   "AISLE_W37",
+   "AISLE_W31",
+   "AISLE_W17",
+   "AISLE_00",
+   "AISLE_E08",
+   "AISLE_E16",
+   "AISLE_E35",
+   "PK_ENTRY",
+   "APP_PACK_R01"
+  ],
+  "distanceM": 89.5
+ },
+ "DOOR_WEST->QC-I01": {
+  "nodeIds": [
+   "DOOR_WEST",
+   "AISLE_W37",
+   "QC_ENTRY",
+   "APP_QC_I01"
+  ],
+  "distanceM": 18.0
+ },
+ "DOOR_WEST->MAT-H01": {
+  "nodeIds": [
+   "DOOR_WEST",
+   "AISLE_W37",
+   "AISLE_W31",
+   "AISLE_W17",
+   "AISLE_00",
+   "AISLE_E08",
+   "WH_ENTRY",
+   "APP_MAT_H01"
+  ],
+  "distanceM": 61.5
+ },
+ "ENTRANCE_WEST->CNC-A01": {
+  "nodeIds": [
+   "ENTRANCE_WEST",
+   "DOOR_WEST",
+   "AISLE_W37",
+   "AISLE_W31",
+   "MH_ENTRY",
+   "MH_CENTER",
+   "APP_CNC_A01"
+  ],
+  "distanceM": 46.28
+ },
+ "ENTRANCE_WEST->CNC-B02": {
+  "nodeIds": [
+   "ENTRANCE_WEST",
+   "DOOR_WEST",
+   "AISLE_W37",
+   "AISLE_W31",
+   "MH_ENTRY",
+   "MH_CENTER",
+   "APP_CNC_B02"
+  ],
+  "distanceM": 45.5
+ },
+ "ENTRANCE_WEST->HYD-P01": {
+  "nodeIds": [
+   "ENTRANCE_WEST",
+   "DOOR_WEST",
+   "AISLE_W37",
+   "AISLE_W31",
+   "AISLE_W17",
+   "AISLE_00",
+   "AH_ENTRY_W",
+   "AH_INNER_W",
+   "APP_HYD_P01"
+  ],
+  "distanceM": 74.67
+ },
+ "ENTRANCE_WEST->CONV-P01": {
+  "nodeIds": [
+   "ENTRANCE_WEST",
+   "DOOR_WEST",
+   "AISLE_W37",
+   "AISLE_W31",
+   "AISLE_W17",
+   "AISLE_00",
+   "AH_ENTRY_W",
+   "AH_INNER_W",
+   "APP_CONV_P01"
+  ],
+  "distanceM": 79.01
+ },
+ "ENTRANCE_WEST->ROB-W01": {
+  "nodeIds": [
+   "ENTRANCE_WEST",
+   "DOOR_WEST",
+   "AISLE_W37",
+   "AISLE_W31",
+   "AISLE_W17",
+   "AISLE_00",
+   "AISLE_E08",
+   "AISLE_E16",
+   "AISLE_E35",
+   "AISLE_E39",
+   "WB_ENTRY",
+   "APP_ROB_W01"
+  ],
+  "distanceM": 109.5
+ },
+ "ENTRANCE_WEST->UTIL-C01": {
+  "nodeIds": [
+   "ENTRANCE_WEST",
+   "DOOR_WEST",
+   "AISLE_W37",
+   "AISLE_W31",
+   "AISLE_W17",
+   "AISLE_00",
+   "AISLE_E08",
+   "AISLE_E16",
+   "AISLE_E35",
+   "AISLE_E39",
+   "DOOR_EAST",
+   "YARD_EAST",
+   "UTIL_ENTRY",
+   "APP_UTIL_C01"
+  ],
+  "distanceM": 134.5
+ },
+ "ENTRANCE_WEST->PACK-R01": {
+  "nodeIds": [
+   "ENTRANCE_WEST",
+   "DOOR_WEST",
+   "AISLE_W37",
+   "AISLE_W31",
+   "AISLE_W17",
+   "AISLE_00",
+   "AISLE_E08",
+   "AISLE_E16",
+   "AISLE_E35",
+   "PK_ENTRY",
+   "APP_PACK_R01"
+  ],
+  "distanceM": 98.5
+ },
+ "ENTRANCE_WEST->QC-I01": {
+  "nodeIds": [
+   "ENTRANCE_WEST",
+   "DOOR_WEST",
+   "AISLE_W37",
+   "QC_ENTRY",
+   "APP_QC_I01"
+  ],
+  "distanceM": 27.0
+ },
+ "ENTRANCE_WEST->MAT-H01": {
+  "nodeIds": [
+   "ENTRANCE_WEST",
+   "DOOR_WEST",
+   "AISLE_W37",
+   "AISLE_W31",
+   "AISLE_W17",
+   "AISLE_00",
+   "AISLE_E08",
+   "WH_ENTRY",
+   "APP_MAT_H01"
+  ],
+  "distanceM": 70.5
+ },
+ "YARD_EAST->CNC-A01": {
+  "nodeIds": [
+   "YARD_EAST",
+   "DOOR_EAST",
+   "AISLE_E39",
+   "AISLE_E35",
+   "AISLE_E16",
+   "AISLE_E08",
+   "AISLE_00",
+   "AISLE_W17",
+   "AISLE_W31",
+   "MH_ENTRY",
+   "MH_CENTER",
+   "APP_CNC_A01"
+  ],
+  "distanceM": 113.28
+ },
+ "YARD_EAST->CNC-B02": {
+  "nodeIds": [
+   "YARD_EAST",
+   "DOOR_EAST",
+   "AISLE_E39",
+   "AISLE_E35",
+   "AISLE_E16",
+   "AISLE_E08",
+   "AISLE_00",
+   "AISLE_W17",
+   "AISLE_W31",
+   "MH_ENTRY",
+   "MH_CENTER",
+   "APP_CNC_B02"
+  ],
+  "distanceM": 112.5
+ },
+ "YARD_EAST->HYD-P01": {
+  "nodeIds": [
+   "YARD_EAST",
+   "DOOR_EAST",
+   "AISLE_E39",
+   "AISLE_E35",
+   "AISLE_E16",
+   "AISLE_E08",
+   "AISLE_00",
+   "AH_ENTRY_W",
+   "AH_INNER_W",
+   "APP_HYD_P01"
+  ],
+  "distanceM": 79.67
+ },
+ "YARD_EAST->CONV-P01": {
+  "nodeIds": [
+   "YARD_EAST",
+   "DOOR_EAST",
+   "AISLE_E39",
+   "AISLE_E35",
+   "AISLE_E16",
+   "AH_ENTRY_E",
+   "APP_CONV_P01"
+  ],
+  "distanceM": 52.5
+ },
+ "YARD_EAST->ROB-W01": {
+  "nodeIds": [
+   "YARD_EAST",
+   "DOOR_EAST",
+   "AISLE_E39",
+   "WB_ENTRY",
+   "APP_ROB_W01"
+  ],
+  "distanceM": 36.5
+ },
+ "YARD_EAST->UTIL-C01": {
+  "nodeIds": [
+   "YARD_EAST",
+   "UTIL_ENTRY",
+   "APP_UTIL_C01"
+  ],
+  "distanceM": 21.5
+ },
+ "YARD_EAST->PACK-R01": {
+  "nodeIds": [
+   "YARD_EAST",
+   "DOOR_EAST",
+   "AISLE_E39",
+   "AISLE_E35",
+   "PK_ENTRY",
+   "APP_PACK_R01"
+  ],
+  "distanceM": 33.5
+ },
+ "YARD_EAST->QC-I01": {
+  "nodeIds": [
+   "YARD_EAST",
+   "DOOR_EAST",
+   "AISLE_E39",
+   "AISLE_E35",
+   "AISLE_E16",
+   "AISLE_E08",
+   "AISLE_00",
+   "AISLE_W17",
+   "AISLE_W31",
+   "AISLE_W37",
+   "QC_ENTRY",
+   "APP_QC_I01"
+  ],
+  "distanceM": 106.0
+ },
+ "YARD_EAST->MAT-H01": {
+  "nodeIds": [
+   "YARD_EAST",
+   "DOOR_EAST",
+   "AISLE_E39",
+   "AISLE_E35",
+   "AISLE_E16",
+   "AISLE_E08",
+   "WH_ENTRY",
+   "APP_MAT_H01"
+  ],
+  "distanceM": 59.5
+ }
+}

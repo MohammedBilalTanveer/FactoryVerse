@@ -1,0 +1,82 @@
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { useFactoryEvents } from '@/hooks/useFactoryEvents';
+import { Toaster } from '@/components/ui/Toaster';
+import { FactoryWorldPage } from '@/features/dashboard/FactoryWorldPage';
+import { AnalyticsPage } from '@/features/dashboard/AnalyticsPage';
+import { MaintenancePage } from '@/features/maintenance/MaintenancePage';
+import { ApprovalsPage } from '@/features/supervisor/ApprovalsPage';
+import { InventoryPage } from '@/features/inventory/InventoryPage';
+import { ConfigurationPage } from '@/features/factory-config';
+import { KnowledgePage } from '@/features/knowledge';
+import { VoiceProvider } from '@/features/voice-ui/VoiceProvider';
+import { VoiceDock } from '@/features/voice-ui/VoiceDock';
+import { useWorkflowStore } from '@/store/workflowStore';
+import { useFactoryStore } from '@/store/factoryStore';
+import { useAuthStore } from '@/store/authStore';
+import { Button } from '@/components/ui/primitives';
+import { IconClipboard } from '@/components/ui/icons';
+import { TopBar } from './TopBar';
+
+/** Off the world page, a pending proposal is surfaced as a compact prompt above the voice dock. */
+function PendingProposalPrompt() {
+  const active = useWorkflowStore((s) => s.active);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const onWorld = location.pathname === '/' || location.pathname.startsWith('/assets/');
+  if (!active || onWorld) return null;
+  return (
+    <div className="pointer-events-auto fixed bottom-24 left-1/2 z-30 -translate-x-1/2">
+      <div className="flex items-center gap-3 glass-bg rounded-xl border border-accent-600/70 px-4 py-2.5">
+        <IconClipboard size={15} className="text-accent-400" />
+        <span className="text-[13px] text-graphite-200">
+          Request {active.snapshot.requestNumber} for {active.snapshot.assetName} needs your review
+        </span>
+        <Button
+          size="sm"
+          variant="primary"
+          onClick={() => {
+            useFactoryStore.getState().setDrawerTab('request');
+            navigate(`/assets/${encodeURIComponent(active.snapshot.assetId)}`);
+          }}
+        >
+          Review
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export function AppShell() {
+  useFactoryEvents();
+  const token = useAuthStore((s) => s.token);
+  return (
+    // Keyed on the token: a role switch restarts the voice session with the new identity.
+    <VoiceProvider key={token ?? 'anon'}>
+      <div className="flex h-full flex-col overflow-hidden bg-graphite-950">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-1 focus:left-1 focus:z-[70] focus:rounded-md focus:bg-graphite-800 focus:px-2 focus:py-1 focus:text-[13px]"
+        >
+          Skip to content
+        </a>
+        <TopBar />
+        <main id="main" className="relative min-h-0 flex-1">
+          <Routes>
+            <Route path="/" element={<FactoryWorldPage />} />
+            <Route path="/assets/:assetId" element={<FactoryWorldPage />} />
+            <Route path="/maintenance" element={<MaintenancePage />} />
+            <Route path="/approvals" element={<ApprovalsPage />} />
+            <Route path="/inventory" element={<InventoryPage />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/knowledge" element={<KnowledgePage />} />
+            <Route path="/configuration" element={<ConfigurationPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </main>
+        <VoiceDock />
+        <PendingProposalPrompt />
+        <Toaster />
+      </div>
+    </VoiceProvider>
+  );
+}

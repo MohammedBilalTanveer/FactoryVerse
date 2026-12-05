@@ -1,0 +1,163 @@
+name: ci
+
+# Gate 1 (every push / PR): backend, services, frontend, types, build, security tests, secret scan, audits.
+# Gate 2 (main + nightly + manual): migrations round trip, RAG, browser E2E + accessibility, docker compose smoke.
+# The same gates run locally with scripts/run-all-tests.ps1.
+
+on:
+  push:
+    branches: [main, "upgrade/**"]
+  pull_request:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "22"
+  # test-only values; the suites create their own schema and never touch real data
+  JWT_SECRET: ci-jwt-secret-0123456789abcdef0123456789abcdef
+  DEMO_USER_PASSWORD: ci-demo-password-1
+  SERVICE_API_TOKEN: ci-service-token-0123456789abcdef0123456789
+  APP_ENV: development
+  TELEMETRY_SIMULATOR_ENABLED: "false"
+
+jobs:
+  backend:
+    name: backend (UNIT + API-INTEGRATION + SECURITY + RAG-EVAL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: factoryverse
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: factoryverse
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U factoryverse" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg2://factoryverse:ci@localhost:5432/factoryverse
+      TEST_DATABASE_URL: postgresql+psycopg2://factoryverse:ci@localhost:5432/factoryverse_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: backend/requirements.txt }
+      - run: pip install -r backend/requirements.txt
+      - name: create test database
+        run: PGPASSWORD=ci psql -h localhost -U factoryverse -d factoryverse -c "CREATE DATABASE factoryverse_test"
+      - name: migrations up -> down -> up on an empty database
+        working-directory: backend
+        run: |
+          python -m alembic upgrade head
+          python -m alembic downgrade base
+          python -m alembic upgrade head
+      - name: backend tests (whole suite, including tests/security and tests/rag)
+        working-directory: backend
+        run: python -m pytest -q -rsxX --junitxml=../backend-junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: backend-junit, path: backend-junit.xml }
+
+  services:
+    name: services (UNIT + MOCKED-AI + OFFLINE-RULES)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: "services/requirements.txt" }
+      - run: pip install -r backend/requirements.txt -r services/requirements.txt
+      - working-directory: services
+        run: python -m pytest -q -rs
+
+  frontend:
+    name: frontend (UNIT + tsc + build)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npx tsc -b
+      - run: npx vitest run
+      - run: npm run build
+
+  security-scans:
+    name: secret scan + dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}" }
+      - name: secret scan (tracked files)
+        run: python scripts/secret-scan.py
+      - name: python dependency audit
+        run: |
+          pip install pip-audit
+          pip-audit -r backend/requirements.txt --no-deps --disable-pip || echo "::warning::pip-audit reported advisories (see log)"
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}" }
+      - name: npm audit (production dependencies)
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high || echo "::warning::npm audit reported advisories (see log)"
+
+  browser-e2e:
+    name: browser E2E + accessibility (BROWSER-E2E, ACCESSIBILITY)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: factoryverse, POSTGRES_PASSWORD: ci, POSTGRES_DB: factoryverse_e2e }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U factoryverse" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg2://factoryverse:ci@localhost:5432/factoryverse_e2e
+      E2E_BACKEND_PORT: "8136"
+      E2E_VITE_PORT: "5186"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: backend/requirements.txt }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: pip install -r backend/requirements.txt
+      - name: migrate + seed
+        working-directory: backend
+        run: |
+          python -m alembic upgrade head
+          python -m app.seed --reset
+      - run: npm ci
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: playwright (starts backend + vite itself)
+        working-directory: frontend
+        run: npx playwright test -c e2e/playwright.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+
+  docker-compose:
+    name: docker compose smoke (API-INTEGRATION, SECURITY)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build, up, verify, restart, teardown
+        shell: pwsh
+        run: ./scripts/docker-verify.ps1
