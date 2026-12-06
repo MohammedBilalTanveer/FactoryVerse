@@ -43,6 +43,7 @@ from services.config import ServiceSettings, resolve_auth
 from services.redact import describe_exception, redact_text
 
 from . import diagnostics
+from .read_queries import build_fault_report_summary, build_work_order_summary, classify_read_query
 from .backend_api import ServiceApi, WorkerApi
 
 log = logging.getLogger("factoryverse.voice.gateway")
@@ -171,6 +172,7 @@ class VoiceGateway:
         self._bg: set[asyncio.Task] = set()
         self._last_request: Optional[dict[str, Any]] = None  # {text, phrase, language}
         self._pending_clarification = False
+        self._last_query: Optional[dict[str, Any]] = None  # last read-only overview {topic, unresolved}
         self._audio_rejected_notice = False
         self._last_audio_at: Optional[int] = None
         self._last_fragment_at: float = 0.0
@@ -654,6 +656,7 @@ class VoiceGateway:
             "cancel_work_order": self.tool_cancel_work_order,
             "correct_asset": self.tool_correct_asset,
             "get_work_order_status": self.tool_get_work_order_status,
+            "show_overview": self.tool_show_overview,
         }.get(name)
         self.api.correlation_id = diagnostics.correlation_id(self.session_id, turn.id) if turn is not None else None
         t_tool = time.perf_counter()
@@ -786,6 +789,27 @@ class VoiceGateway:
             # treating it as the active one, so a later "yes" can't confirm the wrong request.
             self.proposal = None
         return await self._run_workflow(text, hint, args.get("language"), turn)
+
+    async def tool_show_overview(self, args: dict[str, Any], turn: Optional[Turn] = None) -> dict[str, Any]:
+        """Read-only: aggregate answer + page navigation. Never touches the Agent Runtime and never writes."""
+        topic = str(args.get("topic") or "")
+        unresolved = bool(args.get("unresolved"))
+        if topic == "fault_reports":
+            data = await self.api.request("GET", "/api/fault-reports/summary", params={"unresolved": "true"} if unresolved else None)
+            if is_error(data):
+                return {"ok": False, "error": data["error"], "summary": data["error"].get("message"), "say": f"I could not read the fault reports: {data['error'].get('message')}"}
+            built = build_fault_report_summary(data, unresolved)
+        elif topic in ("work_orders", "approvals"):
+            rows = await self.api.list_work_orders()
+            if is_error(rows):
+                return {"ok": False, "error": rows["error"], "summary": rows["error"].get("message"), "say": f"I could not read the work orders: {rows['error'].get('message')}"}
+            built = build_work_order_summary(rows if isinstance(rows, list) else [], topic == "approvals")
+        else:
+            return {"ok": False, "summary": "Unknown overview topic", "say": "I can show fault reports, work orders or approvals."}
+        self._last_query = {"topic": topic, "unresolved": unresolved}
+        await self.send({"type": "ui.navigate_page", "page": built["page"], "params": built["params"]})
+        await self.send({"type": "ui.show_summary", "summary": built["summary"]})
+        return {"ok": True, "summary": built["say"], "say": built["say"]}
 
     async def tool_navigate_to_asset(self, args: dict[str, Any], turn: Optional[Turn] = None) -> dict[str, Any]:
         q = str(args.get("asset") or "").strip()
@@ -996,6 +1020,9 @@ class VoiceGateway:
             return "cancel_work_order", {"reason": f"Worker said: {text}"[:300]}
         if is_affirmative(text) and not is_negative(text) and len(normalise(text).split()) <= 6:
             return "confirm_work_order", {}
+        q = classify_read_query(text, self._last_query)
+        if q:
+            return "show_overview", q
         nav = navigation_target(text)
         if nav:
             return "navigate_to_asset", {"asset": nav}

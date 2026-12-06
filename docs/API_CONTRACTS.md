@@ -354,3 +354,16 @@ All tools call the REST API above with `SERVICE_API_TOKEN` + `X-On-Behalf-Of`. T
 | `get_work_order_status(work_order_id)` | GET `/api/work-orders/{id}` | read |
 
 Confirmation/cancel/supersede are **not** ADK tools: the Live gateway executes them deterministically (`confirm_work_order`, `cancel_work_order`, `correct_asset`) using the worker's own JWT and the latest user transcript, so the remote agent can never confirm on its own.
+
+---
+
+## Voice command layer (read-only overviews)
+
+Server → client frames added to `/ws/voice`:
+
+* `{"type":"ui.navigate_page","page":"world|maintenance|approvals|inventory|analytics|knowledge","params":{...}}` — the client maps `page` to a fixed path and keeps only whitelisted params (`maintenance`: `tab` = `work-orders|fault-reports`, `status` = `OPEN|LINKED|DUPLICATE|CANCELLED|CLOSED`, `unresolved` = `true`). Unknown pages are ignored; the agent never supplies a path or URL (`frontend/src/features/voice-ui/commandRegistry.ts`).
+* `{"type":"ui.show_summary","summary":{id,title,headline,counts[{label,value,tone}],items[{primary,secondary}],source,generatedAt,simulated,page?,params?}}` — dismissible answer card; numbers come from backend aggregates, never from the model.
+
+Gateway tool `show_overview {topic: fault_reports|work_orders|approvals, unresolved?: bool}` is read-only, does not use the Agent Runtime, and is available in OFFLINE_TEXT and Gemini Live.
+
+Backend: `GET /api/fault-reports?unresolved=true` and `GET /api/fault-reports/summary` (same filters). **Unresolved** = status OPEN, or LINKED with no linked work order, or LINKED with at least one non-terminal work order (terminal: COMPLETED, REJECTED, CANCELLED, SUPERSEDED). DUPLICATE, CANCELLED and CLOSED are resolved. Defined once in `backend/app/services/fault_reports.py::unresolved_clause`.

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { isApiError } from '@/services/apiClient';
 import { AuthGate } from './AuthGate';
+import { useHtmlLang } from '@/i18n';
 
 export function createQueryClient() {
   return new QueryClient({
@@ -24,6 +25,7 @@ export function createQueryClient() {
 /** Root component (mounted by main.tsx). */
 export function App() {
   const [queryClient] = useState(createQueryClient);
+  useHtmlLang();
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>

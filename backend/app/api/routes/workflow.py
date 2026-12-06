@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 
 from app import schemas as S
 from app.api.deps import Page, action_context
-from app.core.errors import forbidden
+from app.core.enums import FAULT_REPORT_STATUSES
+from app.core.errors import AppError, forbidden
 from app.core.permissions import require_permission
 from app.core.security import Principal, get_principal, require_roles
 from app.core.timeutil import iso_z
@@ -35,10 +36,24 @@ def _body(model) -> dict:
 
 
 # ───────────── fault reports ─────────────
+def _status_filter(status: str | None) -> str | None:
+    if status and status.upper() not in FAULT_REPORT_STATUSES:
+        raise AppError(422, "VALIDATION_ERROR", f"status must be one of {', '.join(FAULT_REPORT_STATUSES)}.")
+    return status
+
+
 @router.get("/fault-reports")
-def list_fault_reports(assetId: str | None = None, status: str | None = None, page: Page = Depends(),
-                       db: Session = Depends(get_db), _: Principal = Depends(get_principal)):
-    return [ser.fault_report_dict(f) for f in fault_reports.list_reports(db, assetId, status, page.limit, page.offset)]
+def list_fault_reports(assetId: str | None = None, status: str | None = None, unresolved: bool | None = None,
+                       page: Page = Depends(), db: Session = Depends(get_db), _: Principal = Depends(get_principal)):
+    return [ser.fault_report_dict(f)
+            for f in fault_reports.list_reports(db, assetId, _status_filter(status), page.limit, page.offset, unresolved)]
+
+
+@router.get("/fault-reports/summary")
+def fault_report_summary(assetId: str | None = None, status: str | None = None, unresolved: bool | None = None,
+                         db: Session = Depends(get_db), _: Principal = Depends(get_principal)):
+    """Authoritative counts (same filter semantics as the list). Defined once in services/fault_reports.py."""
+    return fault_reports.summary(db, assetId, _status_filter(status), unresolved)
 
 
 @router.post("/fault-reports", status_code=201)

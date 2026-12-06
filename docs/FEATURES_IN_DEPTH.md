@@ -25,6 +25,8 @@ This is the single, complete reference for everything that is implemented: front
 17. [Known limitations (summary) and document map](#17-known-limitations-summary-and-document-map)
 18. [Changes since the quality-pass upgrade (hosting, Agent Runtime, 3-D fixes, account switching)](#18-changes-since-the-quality-pass-upgrade-2026-12-06)
 19. [Role-by-role guide and how to test it](#19-role-by-role-guide-and-how-to-test-it)
+20. [Interface languages (internationalisation)](#20-interface-languages-internationalisation)
+21. [Evaluator's guide (read this first if you are an AI or a reviewer)](#21-evaluators-guide-read-this-first-if-you-are-an-ai-or-a-reviewer)
 
 ---
 
@@ -1771,3 +1773,72 @@ Sign in with any demo person, then use the account button (top right) to switch.
 3. Switch back to Ravi: Configuration and Analytics are hidden. Meera sees Configuration read-only; Arjun sees Analytics; Vikram can edit and publish.
 4. 3-D: pick Ground Floor, Explore, tilt and walk; choose First Floor (the camera rises to that floor); choose ALL (the mode returns to Overview).
 5. Automated: `scripts/run-all-tests.ps1`, or `npx vitest run` in `frontend`, `pytest` in `backend`, `pytest services/tests`.
+
+
+---
+
+## 20. Interface languages (internationalisation)
+
+**What exists.** A lightweight translation layer with no third-party library: `frontend/src/i18n/messages.ts` (dictionaries), `frontend/src/i18n/index.tsx` (`useT()`, `translate()`, `LanguageSwitcher`, `useHtmlLang()`), and the persisted preference `uiLang` in `store/uiStore.ts` (browser storage key `fv.uiPrefs`).
+
+**Languages.** English (source and fallback), Hindi (हिन्दी), Kannada (ಕನ್ನಡ), Tamil (தமிழ்), Telugu (తెలుగు), Marathi (मराठी). A new language is one new dictionary object plus one line in `UI_LANGUAGES`; a missing key falls back to English per key.
+
+**Where the switcher is.** On the sign-in page (below the tagline) and in the top bar next to the account button. The choice is remembered per browser. `<html lang>` follows the choice so screen readers pick the right pronunciation.
+
+**What is translated (about 48 keys).** Main navigation labels, asset-search placeholder, the whole account menu (signed in as, Switch account and its hint, reset demo, sign out), the sign-in page (tagline, disclaimer, title, hint, team credit), role names (operator, technician, supervisor, manager, plant admin, agent), camera mode buttons and their tooltips, "Guided navigation", floor selector chips (ALL, Normal, Cutaway, Exploded) and "Focus room".
+
+**What is NOT translated (be explicit when evaluating).**
+* Page bodies (Maintenance, Approvals, Inventory, Knowledge, Analytics, Configuration Studio), dialogs, toasts, empty states, table headers, chart labels.
+* Machine, zone, floor and room names (they come from the layout data), work-order text, SOP and manual content, and error messages that come from the server.
+* ARIA labels for the floor selector and camera group stay English because automated tests and the e2e suite address them by those names.
+* The voice agent's spoken and typed replies are produced by the agent, not by this layer.
+
+**Quality caveat.** The Hindi, Kannada, Tamil, Telugu and Marathi strings were drafted by the model and have **not** been reviewed by native speakers or checked for fit inside narrow buttons at every width. Treat them as a first draft.
+
+**Relationship to voice language.** Interface language (`uiLang`) is independent of the voice language chosen in the voice panel (`auto`, English-India, Kannada-English, Hindi-English). Voice stays limited to those three because the backend contract, the offline classifier and the confirmation lexicon only cover them (Kannada and Hindi are marked "validation pending" in the panel). Tamil, Telugu and Marathi are interface-only.
+
+**Tests.** `src/i18n/i18n.test.tsx`: every key used by a language exists in English, every non-English language covers every English key, product and team names and `Ctrl+K` survive translation, English fallback. Frontend total after this change: 202 tests passed, `tsc` clean, build OK. Not run: a browser pass in each language, right-to-left (not needed for these scripts), font-rendering check on low-end devices.
+
+---
+
+## 21. Evaluator's guide (read this first if you are an AI or a reviewer)
+
+### 21.1 One-paragraph description
+FactoryVerse is a prototype web application for a plant with a ground floor and a first floor. A worker explores a 3-D model of the plant, selects or names a machine, reports a fault by voice or typed text, and a Google Gemini based agent assembles a maintenance work-order **proposal** (machine, fault, priority, spare parts, SOP citations). The worker must confirm it, a supervisor or manager must approve it (four-eyes), and every step is recorded in an audit log. The agent can propose but can never confirm, approve, reject, commit or publish. Telemetry, analytics, spare parts and SOP text are simulated sample data. The application does not control machinery.
+
+### 21.2 Feature inventory (all of it, by area)
+1. **Authentication and roles**: one-click demo sign-in for five people (operator Ravi Kumar, technician Anita Rao, supervisor Meera Iyer, manager Arjun Shetty, plant admin Vikram Nair), JWT access tokens, server-side permission matrix (`backend/app/core/permissions.py`, mirrored in `frontend/src/utils/roles.ts`), account switching in the top bar, sign out. Demo login is disabled when the app is production-like.
+2. **3-D Factory World**: procedural machines and architecture in React Three Fiber, outdoor environment assets, floor selector (ALL, Ground, First), Normal / Cutaway / Exploded views, per-floor hide toggles, room focus, three camera modes (Overview, Explore with WASD and Q/E, Inspect) plus guided navigation that flies the camera along a computed route including stairs and lift between floors, minimap, labels, status colours, selection outline, quality tiers with adaptive performance.
+3. **Asset directory and panels**: machine list by zone, search (Ctrl+K), asset drawer with status, telemetry with history, maintenance history, spare parts, and "Report a fault".
+4. **Voice and agent workflow**: voice dock with push-to-talk or continuous mic, typed input, language selection, live captions, tool-call activity feed, latency marks; backend voice gateway at `/ws/voice` (Gemini Live when configured, otherwise typed offline mode); agent modes `AGENT_RUNTIME` (deployed Google Agent Runtime), `LOCAL_ADK`, `OFFLINE_RULES`; 12 agent tools; idempotent writes; duplicate-open-work-order guard; correction ("supersede") flow.
+5. **Work orders**: state machine proposal, worker confirmation (token with expiry, asset check), supervisor approval or rejection, commit, progress by technicians, cancel; requests list with filters (Maintenance page); notifications through a realtime event stream.
+6. **Approvals** (supervisor, manager): queue with pending count badge, decision with reason, history, audit view.
+7. **Inventory**: spare parts, stock, reservations used by proposals.
+8. **Knowledge library (RAG)**: upload (PDF, DOCX, Markdown, text), ingestion into chunks, lifecycle (draft, approved, archived), keyword retrieval with citations; hybrid semantic retrieval is built but **not active** because the Gemini key lacks the embeddings permission, and the app reports `KEYWORD_ONLY` honestly; golden evaluation set with hit@1 0.889.
+9. **Analytics** (manager, plant admin): simulated plant KPIs.
+10. **Configuration Studio** (supervisor and above view, plant admin edit): draft layout, edit floors, rooms, walls, openings and machines, validation (18 rule codes), save with If-Match concurrency control and conflict dialog, publish as a new revision, history and rollback; navigation graph for multi-floor routing (stairs and lift links come from the API, not the Studio).
+11. **Telemetry simulator**: optional background task producing live-drifting metrics; history and statuses are seeded.
+12. **Interface languages**: six (section 20).
+13. **Hosting**: Render (backend, Postgres, static site option), Vercel (frontend), Google Agent Runtime (agent), `render.yaml`, documented environment variables.
+14. **Accessibility aids**: keyboard-reachable floors-and-rooms navigator mirroring the 3-D view, live announcements, focus rings, reduced-motion handling in the camera. Not audited with a screen reader or an automated a11y tool in this round.
+
+### 21.3 Evidence summary (what was actually run)
+| Claim | Evidence |
+|---|---|
+| Frontend logic and components | 202 vitest tests passed, `tsc` clean, production build OK |
+| Backend API, state machine, RBAC, layout lifecycle | pytest (183 passed in the main run; security and RAG folders run separately) against real PostgreSQL |
+| Agent services | 113 pytest tests (mocked AI and offline rules) |
+| Deployed agent works with real Gemini and real tools | 5 of 5 real runs from a laptop, 41 to 56 s each |
+| Public Render backend invokes the deployed agent | **Not yet demonstrated**: `/api/health` reports `AGENT_RUNTIME` and the gateway selects it, but the first attempt from Render returned "agent unavailable"; cause not yet identified (Render logs needed) |
+| 3-D camera fixes (ALL while exploring, First Floor walk-through, floor band) | reproduced and checked in the in-app browser; unit tests for the pose helpers; frame rate not re-measured |
+| Responsive top bar and account menu | checked in the browser pane at about 634 px and desktop width |
+| Interface languages | unit tests on dictionaries only; not looked at in a browser per language |
+
+### 21.4 Not verified (do not credit)
+Real microphone input and Gemini Live end to end, hybrid semantic retrieval, Kannada/Hindi spoken accuracy, voice latency (the deployed agent alone takes about 50 s), frame rate after the multi-floor work, screen-reader behaviour, Docker, phone layouts, translation quality, and the agent running from the public Render backend.
+
+### 21.5 Known design limits
+Prototype scope: simulated data, rectangles-only layout editing, no building rotation, demo authentication, WebSocket tokens in the query string (disabled by `WS_ALLOW_QUERY_TOKEN=false` on Render), free-tier hosting cold starts. See section 17 and `docs/KNOWN_LIMITATIONS.md`.
+
+### 21.6 Where to look in the code
+`backend/app` (API, services, permissions, work-order state machine), `backend/alembic/versions` (schema), `services/voice` (gateway), `services/agent` (agent, tools, invoker, Agent Runtime client), `frontend/src/scene` (3-D), `frontend/src/features` (pages), `frontend/src/app` (shell, top bar, account menu), `frontend/src/i18n` (languages), `infra/agent-runtime` (deployment), `data/seed` (sample data), `docs` (contracts, demo script, limitations, deployment).

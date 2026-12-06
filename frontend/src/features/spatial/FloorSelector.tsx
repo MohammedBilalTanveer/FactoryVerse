@@ -3,6 +3,7 @@ import { clsx } from 'clsx';
 import type { FactoryLayout } from '@/types/contracts';
 import type { FloorView, FloorViewMode } from '@/types/spatial';
 import { activeFloors } from '@/scene/utils/floors';
+import { useT, type MessageKey } from '@/i18n';
 
 const MODES: FloorViewMode[] = ['NORMAL', 'CUTAWAY', 'EXPLODED'];
 const chip = (on: boolean) =>
@@ -29,6 +30,7 @@ export interface FloorSelectorProps {
 }
 
 export function FloorSelector({ layout, view, onChange, hiddenFloorIds, onToggleHidden, onFocusSpace, className }: FloorSelectorProps) {
+  const t = useT();
   const floors = activeFloors(layout);
   if (floors.length === 0) return null;
   const buildingIds = [...new Set(floors.map((f) => f.buildingId))];
@@ -54,7 +56,7 @@ export function FloorSelector({ layout, view, onChange, hiddenFloorIds, onToggle
       {buildingIds.length === 1 && <span className="text-[12px] font-semibold text-graphite-300">{layout.buildings.find((b) => b.id === bId)?.name}</span>}
       <div className="flex items-center gap-0.5" role="radiogroup" aria-label="Floor">
         <button type="button" role="radio" aria-checked={view.floorId === 'ALL'} className={chip(view.floorId === 'ALL')} onClick={() => onChange({ ...view, buildingId: bId, floorId: 'ALL' })}>
-          ALL
+          {t('floor.all')}
         </button>
         {list.map((f) => {
           const hidden = hiddenFloorIds.includes(f.id);
@@ -80,13 +82,13 @@ export function FloorSelector({ layout, view, onChange, hiddenFloorIds, onToggle
       <div className="flex items-center gap-0.5" role="radiogroup" aria-label="Floor view mode">
         {MODES.map((m) => (
           <button key={m} type="button" role="radio" aria-checked={view.mode === m} className={chip(view.mode === m)} onClick={() => onChange({ ...view, mode: m })}>
-            {m[0] + m.slice(1).toLowerCase()}
+            {t(`floor.${m.toLowerCase()}` as MessageKey)}
           </button>
         ))}
       </div>
       {spaces.length > 0 && (
         <select aria-label="Focus room" className="rounded bg-graphite-800 px-1 py-0.5 text-[12px] text-graphite-100" value="" onChange={(e) => e.target.value && onFocusSpace(e.target.value)}>
-          <option value="">Focus room…</option>
+          <option value="">{t('floor.focusRoom')}</option>
           {spaces.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}

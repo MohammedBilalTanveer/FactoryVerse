@@ -1,4 +1,5 @@
 import { clsx } from 'clsx';
+import { useT } from '@/i18n';
 import type { Asset, AssetStatus } from '@/types/contracts';
 import type { CameraMode } from '@/types/spatial';
 import { useFactoryStore } from '@/store/factoryStore';
@@ -28,6 +29,7 @@ export function StatusLegend({ assets }: { assets: Asset[] }) {
 }
 
 export function CameraModeSwitch() {
+  const t = useT();
   const mode = useFactoryStore((s) => s.cameraMode);
   const selected = useFactoryStore((s) => s.selectedAssetId);
   const setMode = useFactoryStore((s) => s.setCameraMode);
@@ -42,12 +44,12 @@ export function CameraModeSwitch() {
           setMode(m);
         }}
         items={[
-          { value: 'overview', label: <><IconLayers size={13} /> Overview</>, title: 'Bird’s-eye view of the whole plant' },
-          { value: 'explore', label: <><IconWalk size={13} /> Explore</>, title: 'Walk the floor at eye height' },
-          { value: 'inspect', label: <><IconEye size={13} /> Inspect</>, title: selected ? 'Orbit the selected asset' : 'Select an asset to inspect it' },
+          { value: 'overview', label: <><IconLayers size={13} /> {t('camera.overview')}</>, title: t('camera.overviewTip') },
+          { value: 'explore', label: <><IconWalk size={13} /> {t('camera.explore')}</>, title: t('camera.exploreTip') },
+          { value: 'inspect', label: <><IconEye size={13} /> {t('camera.inspect')}</>, title: selected ? t('camera.inspectTip') : t('camera.inspectNeedsAsset') },
         ]}
       />
-      {guided && <span className="pr-1 text-[12px] font-medium text-accent-400">Guided navigation</span>}
+      {guided && <span className="pr-1 text-[12px] font-medium text-accent-400">{t('camera.guided')}</span>}
     </div>
   );
 }

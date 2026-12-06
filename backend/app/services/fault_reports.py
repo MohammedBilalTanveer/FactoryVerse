@@ -5,7 +5,7 @@ import re
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import and_, case, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app import schemas as S
@@ -75,10 +75,75 @@ def create(db: Session, ctx: ActionContext, body: S.FaultReportIn) -> tuple[Faul
     return fr, dup, open_wos
 
 
-def list_reports(db: Session, asset_id: str | None, status: str | None, limit: int, offset: int) -> list[FaultReport]:
-    q = select(FaultReport)
+def unresolved_clause():
+    """Canonical SQL definition of an unresolved fault report (single source for lists, summaries and voice).
+
+    * OPEN is unresolved.
+    * LINKED is unresolved unless it has linked work orders and every one of them is terminal
+      (COMPLETED / REJECTED / CANCELLED / SUPERSEDED). A LINKED report with no work order row is kept visible.
+    * DUPLICATE, CANCELLED and CLOSED are resolved.
+    """
+    has_wo = exists().where(WorkOrder.fault_report_id == FaultReport.id)
+    has_active_wo = exists().where(WorkOrder.fault_report_id == FaultReport.id, WorkOrder.status.not_in(TERMINAL_WO_STATUSES))
+    return or_(FaultReport.status == "OPEN", and_(FaultReport.status == "LINKED", or_(~has_wo, has_active_wo)))
+
+
+def _filters(q, asset_id: str | None, status: str | None, unresolved: bool | None):
     if asset_id:
         q = q.where(FaultReport.asset_id == asset_id)
     if status:
         q = q.where(FaultReport.status == status.upper())
+    if unresolved is True:
+        q = q.where(unresolved_clause())
+    elif unresolved is False:
+        q = q.where(~unresolved_clause())
+    return q
+
+
+def list_reports(db: Session, asset_id: str | None, status: str | None, limit: int, offset: int,
+                 unresolved: bool | None = None) -> list[FaultReport]:
+    q = _filters(select(FaultReport), asset_id, status, unresolved)
     return list(db.execute(q.order_by(FaultReport.created_at.desc()).limit(limit).offset(offset)).scalars())
+
+
+def summary(db: Session, asset_id: str | None = None, status: str | None = None, unresolved: bool | None = None) -> dict:
+    """Authoritative counts for the given filters (computed in SQL, never by a model)."""
+    base = _filters(select(FaultReport.id), asset_id, status, unresolved).subquery()
+    ids = select(base.c.id)
+    rows = dict(db.execute(select(FaultReport.status, func.count()).where(FaultReport.id.in_(ids)).group_by(FaultReport.status)).all())
+    total = sum(rows.values())
+    unresolved_n = db.execute(select(func.count()).select_from(FaultReport).where(FaultReport.id.in_(ids), unresolved_clause())).scalar_one()
+    linked_active = db.execute(
+        select(func.count()).select_from(FaultReport).where(
+            FaultReport.id.in_(ids), FaultReport.status == "LINKED", unresolved_clause())
+    ).scalar_one()
+    top = db.execute(
+        select(FaultReport.asset_id, func.count().label("n")).where(FaultReport.id.in_(ids), unresolved_clause())
+        .group_by(FaultReport.asset_id).order_by(func.count().desc(), FaultReport.asset_id).limit(5)
+    ).all()
+    names = {}
+    if top:
+        from app.models import Asset
+        names = dict(db.execute(select(Asset.asset_id, Asset.display_name).where(Asset.asset_id.in_([a for a, _ in top]))).all())
+    oldest = db.execute(
+        select(FaultReport).where(FaultReport.id.in_(ids), unresolved_clause()).order_by(FaultReport.created_at.asc()).limit(1)
+    ).scalar_one_or_none()
+    return {
+        "total": total,
+        "unresolved": unresolved_n,
+        "open": rows.get("OPEN", 0),
+        "linkedActive": linked_active,
+        "linkedClosedOut": rows.get("LINKED", 0) - linked_active,
+        "closed": rows.get("CLOSED", 0),
+        "duplicate": rows.get("DUPLICATE", 0),
+        "cancelled": rows.get("CANCELLED", 0),
+        "topAssets": [{"assetId": a, "name": names.get(a, a), "unresolved": n} for a, n in top],
+        "oldestUnresolved": (
+            {"reportNumber": oldest.report_number, "assetId": oldest.asset_id, "assetName": oldest.asset.display_name,
+             "createdAt": oldest.created_at.isoformat().replace("+00:00", "Z"), "symptom": oldest.symptom[:160]}
+            if oldest else None
+        ),
+        "appliedFilters": {"assetId": asset_id, "status": status.upper() if status else None, "unresolved": unresolved},
+        "generatedAt": utcnow().isoformat().replace("+00:00", "Z"),
+        "source": "DATABASE",
+    }

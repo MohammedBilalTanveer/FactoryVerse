@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useFactoryEvents } from '@/hooks/useFactoryEvents';
 import { Toaster } from '@/components/ui/Toaster';
@@ -10,6 +11,8 @@ import { ConfigurationPage } from '@/features/factory-config';
 import { KnowledgePage } from '@/features/knowledge';
 import { VoiceProvider } from '@/features/voice-ui/VoiceProvider';
 import { VoiceDock } from '@/features/voice-ui/VoiceDock';
+import { AssistantSummaryCard } from '@/features/voice-ui/AssistantSummaryCard';
+import { useSummaryStore } from '@/store/summaryStore';
 import { useWorkflowStore } from '@/store/workflowStore';
 import { useFactoryStore } from '@/store/factoryStore';
 import { useAuthStore } from '@/store/authStore';
@@ -49,6 +52,8 @@ function PendingProposalPrompt() {
 export function AppShell() {
   useFactoryEvents();
   const token = useAuthStore((s) => s.token);
+  // Summary cards belong to the identity that asked; drop them on sign-out / account switch.
+  useEffect(() => () => useSummaryStore.getState().reset(), [token]);
   return (
     // Keyed on the token: a role switch restarts the voice session with the new identity.
     <VoiceProvider key={token ?? 'anon'}>
@@ -74,6 +79,7 @@ export function AppShell() {
           </Routes>
         </main>
         <VoiceDock />
+        <AssistantSummaryCard />
         <PendingProposalPrompt />
         <Toaster />
       </div>

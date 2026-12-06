@@ -91,6 +91,7 @@ export const telemetryApi = {
 export interface FaultReportFilter {
   assetId?: string;
   status?: FaultReportStatus;
+  unresolved?: boolean;
 }
 export const faultReportApi = {
   list: (f: FaultReportFilter = {}) => api.get<FaultReport[]>('/api/fault-reports', { ...f }),

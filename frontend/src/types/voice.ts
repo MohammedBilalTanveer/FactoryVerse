@@ -95,5 +95,5 @@ export interface VoiceSession {
   updateContext(context: VoiceContext): void;
   notifyUiEvent(event: 'work_order.confirmed_via_ui' | 'work_order.cancelled_via_ui', workOrderId: string): void;
   /** Subscribe to server UI commands (ui.navigate / ui.select_asset). Returns unsubscribe. */
-  onUiCommand(handler: (msg: Extract<VoiceServerMessage, { type: 'ui.navigate' | 'ui.select_asset' }>) => void): () => void;
+  onUiCommand(handler: (msg: Extract<VoiceServerMessage, { type: 'ui.navigate' | 'ui.select_asset' | 'ui.navigate_page' | 'ui.show_summary' }>) => void): () => void;
 }

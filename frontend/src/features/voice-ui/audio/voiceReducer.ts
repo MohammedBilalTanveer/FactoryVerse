@@ -176,6 +176,8 @@ function onServer(s: VoiceReducerState, msg: VoiceServerMessage, at: number): Vo
       return { ...s, error: { code: msg.code, message: msg.message, retryable: msg.retryable } };
     case 'ui.navigate':
     case 'ui.select_asset':
+    case 'ui.navigate_page':
+    case 'ui.show_summary':
       return s;
     default:
       return s;

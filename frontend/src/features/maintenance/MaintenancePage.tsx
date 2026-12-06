@@ -134,9 +134,21 @@ function WorkOrdersTable({ selectedId, onSelect }: { selectedId: string | null; 
 }
 
 function FaultReportsTable() {
-  const [status, setStatus] = useState<FaultReportStatus | ''>('');
+  const [params, setParams] = useSearchParams();
+  const rawStatus = params.get('status') as FaultReportStatus | null;
+  const status: FaultReportStatus | '' = rawStatus && FR_STATUSES.includes(rawStatus) ? rawStatus : '';
+  const unresolved = params.get('unresolved') === 'true';
+  const setUrl = (patch: Record<string, string | null>) => {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === null) next.delete(k);
+      else next.set(k, v);
+    }
+    setParams(next, { replace: true });
+  };
+  const setStatus = (v: FaultReportStatus | '') => setUrl({ status: v || null, unresolved: v ? null : params.get('unresolved') });
   const [assetId, setAssetId] = useState('');
-  const q = useFaultReports({ status: status || undefined, assetId: assetId || undefined });
+  const q = useFaultReports({ status: status || undefined, assetId: assetId || undefined, unresolved: unresolved || undefined });
   const rows = useMemo(() => [...(q.data ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [q.data]);
   return (
     <div className="flex h-full flex-col">
@@ -149,6 +161,10 @@ function FaultReportsTable() {
             </option>
           ))}
         </Select>
+        <label className="flex items-center gap-1.5 text-[13px] text-graphite-200">
+          <input type="checkbox" checked={unresolved} onChange={(e) => setUrl({ unresolved: e.target.checked ? 'true' : null, status: null })} />
+          Unresolved only
+        </label>
         <AssetFilter value={assetId} onChange={setAssetId} />
         <span className="ml-auto rounded-full bg-graphite-800 px-2.5 py-0.5 text-[12px] text-graphite-300 tabular-nums">{rows.length} shown</span>
       </div>

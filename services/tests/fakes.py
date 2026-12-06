@@ -172,6 +172,11 @@ class FakeBackend:
         m = request.method
         p = params = dict(request.url.params)
 
+        if m == "GET" and path == "/api/fault-reports/summary":
+            unres = params.get("unresolved") == "true"
+            return httpx.Response(200, json={"total": 7, "unresolved": 3, "open": 2, "linkedActive": 1, "linkedClosedOut": 1, "closed": 1, "duplicate": 1, "cancelled": 1,
+                "topAssets": [{"assetId": "CNC-A01", "name": "CNC Milling Centre A", "unresolved": 2}], "oldestUnresolved": {"reportNumber": "FR-000001", "assetId": "CNC-A01", "assetName": "CNC Milling Centre A", "createdAt": "2026-01-01T00:00:00Z", "symptom": "vibration"},
+                "appliedFilters": {"assetId": None, "status": None, "unresolved": unres or None}, "generatedAt": "2026-01-01T00:00:00Z", "source": "DATABASE"})
         if m == "GET" and path == "/api/auth/me":
             return httpx.Response(200, json=actor)
         if m == "GET" and path == "/api/assets/resolve":

@@ -8,9 +8,10 @@ import { useWorkflowStore } from '@/store/workflowStore';
 import { useFactoryStore } from '@/store/factoryStore';
 import { toast } from '@/store/toastStore';
 import { errorMessage } from '@/services/apiClient';
-import { can, ROLE_LABEL } from '@/utils/roles';
+import { can } from '@/utils/roles';
 import { ConfirmDialog } from '@/components/ui/Dialog';
 import { InlineError, focusRing } from '@/components/ui/primitives';
+import { useT } from '@/i18n';
 import { IconChevronDown, IconLogout, IconRefresh, IconSpinner } from '@/components/ui/icons';
 
 const initials = (name: string) =>
@@ -43,6 +44,7 @@ export function UserMenu() {
   const signOut = useAuthStore((s) => s.signOut);
   const signingInAs = useAuthStore((s) => s.signingInAs);
   const qc = useQueryClient();
+  const t = useT();
   const users = useDemoUsers();
   const reset = useResetDemo();
   const [open, setOpen] = useState(false);
@@ -94,28 +96,28 @@ export function UserMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        aria-label={`Account: ${user.displayName}, ${ROLE_LABEL[user.role]}. Switch account or sign out`}
-        title="Switch account or sign out"
+        aria-label={`${user.displayName}, ${t(`role.${user.role}`)}. ${t('account.button')}`}
+        title={t('account.button')}
         className={clsx('flex h-9 items-center gap-2 rounded-lg border border-graphite-600 bg-graphite-850 py-1 pr-2 pl-1.5 hover:border-accent-500', focusRing)}
       >
         <Avatar name={user.displayName} active />
         <span className="hidden flex-col items-start leading-tight md:flex">
           <span className="text-[13px] font-medium whitespace-nowrap text-graphite-100">{user.displayName}</span>
-          <span className="text-[10px] font-semibold tracking-wider whitespace-nowrap text-accent-400 uppercase">{ROLE_LABEL[user.role]}</span>
+          <span className="text-[10px] font-semibold tracking-wider whitespace-nowrap text-accent-400 uppercase">{t(`role.${user.role}`)}</span>
         </span>
         <IconChevronDown size={13} className="text-graphite-400" />
       </button>
       {open && (
-        <div role="menu" aria-label="Account and demo controls" className="absolute top-10 right-0 z-50 w-72 rounded-lg border border-graphite-600 bg-graphite-850 py-1 shadow-lg shadow-black/40">
+        <div role="menu" aria-label={t('account.menu')} className="absolute top-10 right-0 z-50 w-72 rounded-lg border border-graphite-600 bg-graphite-850 py-1 shadow-lg shadow-black/40">
           <div className="flex items-center gap-2 px-3 py-2">
             <Avatar name={user.displayName} size="md" active />
             <div className="min-w-0 leading-tight">
               <div className="truncate text-[13px] font-medium text-graphite-100">{user.displayName}</div>
-              <div className="text-[11px] text-graphite-400">Signed in as {ROLE_LABEL[user.role]}</div>
+              <div className="text-[11px] text-graphite-400">{t('account.signedInAs')} {t(`role.${user.role}`)}</div>
             </div>
           </div>
-          <div className="border-t border-graphite-700 px-3 pt-2 pb-1 text-[12px] font-semibold tracking-wider text-graphite-400 uppercase">Switch account</div>
-          <p className="px-3 pb-1 text-[12px] text-graphite-400">Pick another demo person to see the app as that role. No password needed.</p>
+          <div className="border-t border-graphite-700 px-3 pt-2 pb-1 text-[12px] font-semibold tracking-wider text-graphite-400 uppercase">{t('account.switch')}</div>
+          <p className="px-3 pb-1 text-[12px] text-graphite-400">{t('account.switchHint')}</p>
           {users.isPending && <div className="px-3 py-1.5 text-[13px] text-graphite-400">Loading…</div>}
           {users.isError && <div className="px-3 py-1.5 text-[13px] text-status-crit">Demo users unavailable</div>}
           {users.data?.map((u) => (
@@ -134,7 +136,7 @@ export function UserMenu() {
               </span>
               <span className="flex items-center gap-1.5 text-[11px] tracking-wider text-graphite-400 uppercase">
                 {signingInAs === u.username && <IconSpinner size={12} />}
-                {ROLE_LABEL[u.role]}
+                {t(`role.${u.role}`)}
               </span>
             </button>
           ))}
@@ -150,7 +152,7 @@ export function UserMenu() {
               }}
               className={clsx('flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-graphite-100 hover:bg-graphite-700', focusRing)}
             >
-              <IconRefresh size={13} /> Reset demo scenario…
+              <IconRefresh size={13} /> {t('account.resetDemo')}
             </button>
           )}
           <button
@@ -163,7 +165,7 @@ export function UserMenu() {
             }}
             className={clsx('flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-graphite-100 hover:bg-graphite-700', focusRing)}
           >
-            <IconLogout size={13} /> Sign out (back to the sign-in page)
+            <IconLogout size={13} /> {t('account.signOut')}
           </button>
         </div>
       )}

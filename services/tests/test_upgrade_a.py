@@ -277,7 +277,7 @@ async def test_agent_workflow_only_touches_allowed_endpoints(backend) -> None:
 def test_live_tool_declarations_cannot_approve_or_publish() -> None:
     names = {d.name for d in LIVE_TOOL_DECLARATIONS}
     assert names == {"run_factory_workflow", "navigate_to_asset", "confirm_work_order", "cancel_work_order", "correct_asset",
-                     "get_work_order_status"}
+                     "get_work_order_status", "show_overview"}
 
 
 @pytest.mark.mocked_ai

@@ -9,6 +9,7 @@ import { IconChevronRight, IconFactory } from '@/components/ui/icons';
 import { AssetSearch } from './AssetSearch';
 import { EventsChip, HealthChips } from './StatusChips';
 import { UserMenu } from './UserMenu';
+import { LanguageSwitcher, useT, type MessageKey } from '@/i18n';
 
 function Breadcrumb() {
   const layout = useFactoryLayout();
@@ -35,7 +36,8 @@ function Breadcrumb() {
   );
 }
 
-function NavItem({ to, children, badge }: { to: string; children: string; badge?: number }) {
+function NavItem({ to, label, badge }: { to: string; label: MessageKey; badge?: number }) {
+  const t = useT();
   return (
     <NavLink
       to={to}
@@ -48,7 +50,7 @@ function NavItem({ to, children, badge }: { to: string; children: string; badge?
         )
       }
     >
-      {children}
+      {t(label)}
       {badge !== undefined && badge > 0 && (
         <span
           className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-status-warn px-1.5 text-[12px] font-semibold text-graphite-950 tabular-nums"
@@ -65,6 +67,7 @@ export function TopBar() {
   const role = useAuthStore((s) => s.user?.role);
   const pending = usePendingApprovals();
   const isSupervisor = can(role, 'approve');
+  const t = useT();
   return (
     <header className="relative z-20 flex h-14 shrink-0 items-center gap-2 border-b border-graphite-700 bg-graphite-900/90 px-3 shadow-[0_1px_0_rgb(255_255_255/0.04),0_6px_20px_rgb(0_0_0/0.25)] backdrop-blur lg:gap-3 lg:px-4">
       <div className="flex min-w-0 shrink-0 items-center gap-2.5 xl:shrink" style={{ maxWidth: 'clamp(2rem, 17vw, 26rem)' }}>
@@ -75,16 +78,14 @@ export function TopBar() {
           <Breadcrumb />
         </div>
       </div>
-      <nav aria-label="Main" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <NavItem to="/">Factory World</NavItem>
-        <NavItem to="/maintenance">Maintenance</NavItem>
-        <NavItem to="/approvals" badge={isSupervisor ? pending.data?.length : undefined}>
-          Approvals
-        </NavItem>
-        <NavItem to="/inventory">Inventory</NavItem>
-        {can(role, 'viewKnowledgeLibrary') && <NavItem to="/knowledge">Knowledge</NavItem>}
-        {can(role, 'viewAnalytics') && <NavItem to="/analytics">Analytics</NavItem>}
-        {can(role, 'viewFactoryConfiguration') && <NavItem to="/configuration">Configuration</NavItem>}
+      <nav aria-label={t('nav.main')} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <NavItem to="/" label="nav.world" />
+        <NavItem to="/maintenance" label="nav.maintenance" />
+        <NavItem to="/approvals" label="nav.approvals" badge={isSupervisor ? pending.data?.length : undefined} />
+        <NavItem to="/inventory" label="nav.inventory" />
+        {can(role, 'viewKnowledgeLibrary') && <NavItem to="/knowledge" label="nav.knowledge" />}
+        {can(role, 'viewAnalytics') && <NavItem to="/analytics" label="nav.analytics" />}
+        {can(role, 'viewFactoryConfiguration') && <NavItem to="/configuration" label="nav.configuration" />}
       </nav>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <div className="hidden md:block">
@@ -94,6 +95,7 @@ export function TopBar() {
           <EventsChip />
           <HealthChips />
         </div>
+        <LanguageSwitcher />
         <UserMenu />
       </div>
     </header>

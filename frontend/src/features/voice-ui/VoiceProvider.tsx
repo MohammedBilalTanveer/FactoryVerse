@@ -16,6 +16,8 @@ import { useFactoryStore } from '@/store/factoryStore';
 import { useWorkflowStore } from '@/store/workflowStore';
 import { useAssets } from '@/hooks/queries';
 import { applyWorkOrderResponse } from '@/hooks/mutations';
+import { useSummaryStore } from '@/store/summaryStore';
+import { resolvePageTarget } from './commandRegistry';
 import { useGuidedNavigation } from '@/hooks/useGuidedNavigation';
 
 /**
@@ -92,6 +94,11 @@ function VoiceBridge({ session }: { session: VoiceSession }) {
         if (msg.type === 'ui.navigate') {
           applySpatialFocus({ assetId: msg.assetId, zoneId: msg.zoneId });
           if (msg.assetId || msg.zoneId) void navigateToRef.current({ assetId: msg.assetId, zoneId: msg.zoneId });
+        } else if (msg.type === 'ui.navigate_page') {
+          const target = resolvePageTarget(msg.page, msg.params);
+          if (target) navigate(target);
+        } else if (msg.type === 'ui.show_summary') {
+          useSummaryStore.getState().show(msg.summary);
         } else if (msg.type === 'ui.select_asset' && msg.assetId) {
           useFactoryStore.getState().selectAsset(msg.assetId);
           applySpatialFocus({ assetId: msg.assetId });

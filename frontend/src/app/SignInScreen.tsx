@@ -4,7 +4,7 @@ import { useDemoUsers, useHealth } from '@/hooks/queries';
 import { useAuthStore } from '@/store/authStore';
 import { Button, ErrorState, SkeletonRows, focusRing } from '@/components/ui/primitives';
 import { IconChevronRight, IconFactory, IconSpinner, IconUser } from '@/components/ui/icons';
-import { ROLE_LABEL } from '@/utils/roles';
+import { useT, LanguageSwitcher } from '@/i18n';
 import type { Role } from '@/types/contracts';
 import { clsx } from 'clsx';
 
@@ -21,6 +21,7 @@ const ROLE_BLURB: Record<Role, string> = {
 export function SignInScreen() {
   const users = useDemoUsers();
   const health = useHealth();
+  const t = useT();
   const demoLogin = useAuthStore((s) => s.demoLogin);
   const signingInAs = useAuthStore((s) => s.signingInAs);
   const qc = useQueryClient();
@@ -46,16 +47,19 @@ export function SignInScreen() {
             <IconFactory size={30} />
           </div>
           <h1 className="text-3xl font-semibold tracking-tight text-graphite-100">FactoryVerse</h1>
-          <p className="mt-1 bg-gradient-to-r from-accent-400 to-status-info bg-clip-text text-lg font-medium text-transparent">Talk to Your Factory</p>
-          <p className="mx-auto mt-3 max-w-md text-[13px] text-graphite-400">Digital-twin-style factory prototype · simulated telemetry · does not control machinery</p>
+          <p className="mt-1 bg-gradient-to-r from-accent-400 to-status-info bg-clip-text text-lg font-medium text-transparent">{t('signin.tagline')}</p>
+          <p className="mx-auto mt-3 max-w-md text-[13px] text-graphite-400">{t('signin.disclaimer')}</p>
+          <div className="mt-3 flex justify-center">
+            <LanguageSwitcher />
+          </div>
         </div>
 
         <section className="glass-bg rounded-2xl border" aria-labelledby="signin-title">
           <div className="border-b border-white/10 px-5 py-4">
             <h2 id="signin-title" className="text-[16px] font-semibold text-graphite-100">
-              Sign in with a demo role
+              {t('signin.title')}
             </h2>
-            <p className="mt-0.5 text-[13px] text-graphite-400">Demo accounts only. You can switch account later from the account button at the top right.</p>
+            <p className="mt-0.5 text-[13px] text-graphite-400">Demo accounts only. {t('signin.hint')}</p>
           </div>
           <div className="p-4">
             {users.isPending && <SkeletonRows rows={4} />}
@@ -86,7 +90,7 @@ export function SignInScreen() {
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2">
                           <span className="text-[14px] font-medium text-graphite-100">{u.displayName}</span>
-                          <span className="rounded-full border border-accent-600/50 bg-accent-500/10 px-2 py-px text-[11px] font-semibold tracking-wider text-accent-400 uppercase">{ROLE_LABEL[u.role]}</span>
+                          <span className="rounded-full border border-accent-600/50 bg-accent-500/10 px-2 py-px text-[11px] font-semibold tracking-wider text-accent-400 uppercase">{t(`role.${u.role}`)}</span>
                         </span>
                         <span className="mt-0.5 block text-[13px] leading-snug text-graphite-400">{ROLE_BLURB[u.role]}</span>
                       </span>
@@ -106,7 +110,7 @@ export function SignInScreen() {
             Backend: {health.isPending ? 'checking…' : health.isError ? 'unreachable' : `${health.data.status} · v${health.data.version}`}
           </span>
         </p>
-        <p className="mt-2 text-center text-[11px] text-graphite-500">Built by Team VOXELNEX · Build with Google Gemini</p>
+        <p className="mt-2 text-center text-[11px] text-graphite-500">{t('signin.builtBy')}</p>
         {users.isError && (
           <div className="mt-2 flex justify-center">
             <Button size="sm" variant="ghost" onClick={() => void health.refetch()}>

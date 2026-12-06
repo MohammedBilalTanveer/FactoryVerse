@@ -85,6 +85,21 @@ LIVE_TOOL_DECLARATIONS = [
         ),
     ),
     types.FunctionDeclaration(
+        name="show_overview",
+        description=(
+            "Read-only. Show an overview page and summary card for: all fault reports, only unresolved fault reports, "
+            "work orders, or pending approvals. Counts come from the backend. Use for 'show me all fault reports', "
+            "'only the unresolved ones', 'how many work orders'. Does not create or change anything."
+        ),
+        parameters_json_schema=_schema(
+            {
+                "topic": {"type": "string", "enum": ["fault_reports", "work_orders", "approvals"]},
+                "unresolved": {"type": "boolean", "description": "true to restrict to unresolved items (fault reports)."},
+            },
+            required=["topic"],
+        ),
+    ),
+    types.FunctionDeclaration(
         name="get_work_order_status",
         description="Get the real status of a maintenance request / work order (by number, or by machine).",
         parameters_json_schema=_schema(
@@ -107,6 +122,7 @@ Tools:
   version + section, parts, priority, whether supervisor approval is needed) and ask the worker to
   confirm. If it returns NEEDS_CLARIFICATION, ask the question it gives.
 - "Take me to / where is X" → navigate_to_asset.
+- "Show all fault reports / only the unresolved ones / how many work orders / pending approvals" → show_overview (read-only; say the returned sentence, do not invent numbers).
 - Worker clearly says yes/confirm/submit after the read-back → confirm_work_order. Never call it on
   your own initiative or when the answer is unclear; ask again instead.
 - Worker says no/cancel → cancel_work_order.

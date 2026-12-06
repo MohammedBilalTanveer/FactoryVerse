@@ -763,6 +763,8 @@ export type VoiceServerMessage =
   | { type: 'tool.result'; callId: string; name: string; ok: boolean; summary: string }
   | { type: 'ui.navigate'; assetId?: string; zoneId?: string }
   | { type: 'ui.select_asset'; assetId: string }
+  | { type: 'ui.navigate_page'; page: UiPageId; params?: Record<string, string> }
+  | { type: 'ui.show_summary'; summary: AssistantSummary }
   | {
       type: 'workflow.update';
       stage: WorkflowStage;
@@ -777,3 +779,25 @@ export type VoiceServerMessage =
       marks: Partial<Record<'t0_endOfSpeech' | 't1_firstResponse' | 't2_firstAudio' | 't4_toolStart' | 't5_toolEnd' | 't6_commit', number>>;
     }
   | { type: 'error'; code: string; message: string; retryable: boolean };
+
+/** Pages the voice agent may open (strict allow-list; see docs/API_CONTRACTS.md). */
+export type UiPageId = 'world' | 'maintenance' | 'approvals' | 'inventory' | 'analytics' | 'knowledge';
+
+/** Read-only answer card produced by the gateway from backend aggregate data. */
+export interface AssistantSummary {
+  id: string;
+  title: string;
+  /** one-line spoken/typed answer built from the structured data */
+  headline: string;
+  /** label, count, optional tone */
+  counts: { label: string; value: number; tone?: 'ok' | 'warn' | 'crit' | 'info' }[];
+  /** short bullet rows, e.g. recent unresolved reports */
+  items: { primary: string; secondary?: string }[];
+  /** where the numbers came from, e.g. "GET /api/fault-reports/summary" */
+  source: string;
+  generatedAt: string;
+  simulated: boolean;
+  /** page the card relates to, so the user can open the full list */
+  page?: UiPageId;
+  params?: Record<string, string>;
+}

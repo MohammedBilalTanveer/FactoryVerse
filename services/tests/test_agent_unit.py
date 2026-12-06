@@ -132,5 +132,5 @@ def test_live_config_builds_with_installed_sdk() -> None:
     assert setup["sessionResumption"]["handle"] == "h-123"
     assert "contextWindowCompression" in setup and "realtimeInputConfig" in setup
     assert [d.name for d in LIVE_TOOL_DECLARATIONS] == [
-        "run_factory_workflow", "navigate_to_asset", "confirm_work_order", "cancel_work_order", "correct_asset", "get_work_order_status",
+        "run_factory_workflow", "navigate_to_asset", "confirm_work_order", "cancel_work_order", "correct_asset", "show_overview", "get_work_order_status",
     ]

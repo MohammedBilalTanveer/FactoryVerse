@@ -21,7 +21,7 @@ const TOKEN_KEY = 'fv.accessToken';
 const MAX_RECONNECTS = 6;
 const AUTH_CLOSE_CODE = 4401;
 
-type UiCommand = Extract<VoiceServerMessage, { type: 'ui.navigate' | 'ui.select_asset' }>;
+type UiCommand = Extract<VoiceServerMessage, { type: 'ui.navigate' | 'ui.select_asset' | 'ui.navigate_page' | 'ui.show_summary' }>;
 
 export function voiceSocketUrl(token: string): string {
   const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
@@ -226,7 +226,7 @@ export function useVoiceSession(): VoiceSession {
           audioTurnRef.current = { turnId: null, firstRecvAt: 0 };
         }
         dispatch({ type: 'server', msg, at: Date.now() });
-        if (msg.type === 'ui.navigate' || msg.type === 'ui.select_asset') {
+        if (msg.type === 'ui.navigate' || msg.type === 'ui.select_asset' || msg.type === 'ui.navigate_page' || msg.type === 'ui.show_summary') {
           for (const h of handlersRef.current) {
             try {
               h(msg);
