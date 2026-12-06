@@ -115,7 +115,7 @@ function Harness() {
         }}
       />
       <div className="absolute left-3 top-3 w-72 space-y-2 rounded-lg bg-graphite-900/90 p-3 text-graphite-100 shadow-lg">
-        <div className="text-sm font-semibold">FactoryVerse 3D — dev harness</div>
+        <div className="text-sm font-semibold">FactoryVerse — dev harness</div>
         <div className="flex flex-wrap gap-1">
           {MODES.map((m) => (
             <button key={m} className={`${btn} ${m === mode ? 'text-accent-400' : ''}`} onClick={() => setMode(m)}>

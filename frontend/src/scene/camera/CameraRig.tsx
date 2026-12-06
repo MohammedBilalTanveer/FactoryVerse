@@ -12,7 +12,7 @@ import type { Asset, FactoryLayout } from '@/types/contracts';
 import type { CameraMode, CameraPose, FloorView, NavigationRequest } from '@/types/spatial';
 import { clampToRect, easeInOutCubic, siteBounds, zoneIdAtPoint } from '../utils/coords';
 import { buildRoutePath, samplePath, type RoutePath } from '../utils/route';
-import { VERTICAL_MOVE_S, floorCameraPreset, floorMap, isMultiFloor, spaceCameraPreset, splitRoute, type RouteLeg } from '../utils/floors';
+import { VERTICAL_MOVE_S, exploreFloorPose, floorBand, floorCameraPreset, floorMap, isMultiFloor, spaceCameraPreset, splitRoute, type RouteLeg } from '../utils/floors';
 
 type Anim =
   | { kind: 'tween'; fromP: THREE.Vector3; fromT: THREE.Vector3; toP: THREE.Vector3; toT: THREE.Vector3; ctrl?: THREE.Vector3; t: number; dur: number; done?: () => void }
@@ -56,6 +56,8 @@ export function CameraRig({ layout, assets, mode, selectedAssetId, navigation, o
   /** world y of a floor top (elevation + exploded offset) */
   const topOf = (id: string | null | undefined) => (id ? (floorMap(layout).get(id)?.elevationM ?? 0) + offsetOf(id) : 0);
   const maxTop = multi ? Math.max(...(layout.floors ?? []).map((f) => f.elevationM + offsetOf(f.id))) : 0;
+  /** vertical band the free camera stays in while a single floor is selected (null = unrestricted) */
+  const band = multi && floorView && floorView.floorId !== 'ALL' ? floorBand(layout, floorView.floorId, floorView.mode) : null;
   const reduced = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   const tweenTo = (toP: THREE.Vector3, toT: THREE.Vector3, dur = 2.2, done?: () => void, ctrl?: THREE.Vector3) => {
@@ -126,7 +128,11 @@ export function CameraRig({ layout, assets, mode, selectedAssetId, navigation, o
       } else tweenTo(toP, toT, 2.4);
     } else if (mode === 'explore') {
       const t = c ? c.target.clone() : new THREE.Vector3();
-      if (camera.position.y > eave) {
+      const walk = multi && floorView && floorView.floorId !== 'ALL' ? exploreFloorPose(layout, floorView.floorId, floorView.mode) : null;
+      if (walk) {
+        // walk the SELECTED floor (eye height above its own slab), never fall back to the ground
+        tweenTo(new THREE.Vector3(...walk.position), new THREE.Vector3(...walk.target), reduced ? 0.01 : 2.0);
+      } else if (camera.position.y > eave) {
         const [x, z] = clampToRect(t.x, t.z, bounds);
         const toT = new THREE.Vector3(x, 1.2, z);
         tweenTo(new THREE.Vector3(x - 6, 6.5, z + 12), toT, 2.4);
@@ -148,6 +154,16 @@ export function CameraRig({ layout, assets, mode, selectedAssetId, navigation, o
     if (prevFloorKey.current === floorKey) return;
     prevFloorKey.current = floorKey;
     if (!floorView || !multi || mode === 'guided' || mode === 'inspect' || anim.current?.kind === 'path') return;
+    if (mode === 'explore') {
+      if (floorView.floorId === 'ALL') {
+        // 'ALL' frames the whole plant: switch the mode with the camera (the mode effect flies to the overview)
+        cbs.current.onModeChange?.('overview');
+        return;
+      }
+      const walk = exploreFloorPose(layout, floorView.floorId, floorView.mode);
+      if (walk) tweenTo(new THREE.Vector3(...walk.position), new THREE.Vector3(...walk.target), reduced ? 0.01 : 1.6);
+      return;
+    }
     const pose = floorView.floorId === 'ALL' ? null : floorCameraPreset(layout, floorView.floorId, floorView.mode);
     const p = pose ?? layout.cameraPresets.overview;
     tweenTo(new THREE.Vector3(...p.position), new THREE.Vector3(...p.target), reduced ? 0.01 : 1.6);
@@ -268,7 +284,7 @@ export function CameraRig({ layout, assets, mode, selectedAssetId, navigation, o
         if (keys.current.has('q')) mv.y -= speed * 0.6;
         const nt = c.target.clone().add(mv);
         const [cx, cz] = clampToRect(nt.x, nt.z, bounds);
-        nt.set(cx, Math.min(Math.max(9, maxTop + 4), Math.max(0.3, nt.y)), cz);
+        nt.set(cx, band ? Math.min(band.maxY, Math.max(band.minY, nt.y)) : Math.min(Math.max(9, maxTop + 4), Math.max(0.3, nt.y)), cz);
         camera.position.add(nt.clone().sub(c.target));
         c.target.copy(nt);
         c.update();
@@ -277,6 +293,12 @@ export function CameraRig({ layout, assets, mode, selectedAssetId, navigation, o
         const as = assets.find((x) => x.assetId === selectedAssetId);
         if (as) c.target.lerp(assetCenter(as), Math.min(1, dt * 3));
       }
+    }
+    if (band && mode === 'explore' && !a) {
+      // a single selected floor: the camera cannot rise through the ceiling or sink under the slab
+      const y = Math.min(band.maxY, Math.max(band.minY, camera.position.y));
+      if (y !== camera.position.y) camera.position.y = y;
+      c.target.y = Math.min(band.maxY, Math.max(band.minY, c.target.y));
     }
     if (camera.position.y < 0.4) camera.position.y = 0.4;
 

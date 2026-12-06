@@ -40,9 +40,16 @@ async def run(resource: str, user_id: str, message: str) -> int:
     first_event = None
     invocation_id = None
     n = 0
+    timeline: list[tuple[float, str]] = []
     async for ev in remote.async_stream_query(message=message, user_id=user_id, session_id=session_id):
         n += 1
         first_event = first_event or time.perf_counter()
+        for part in (ev.get("content") or {}).get("parts") or []:
+            for key, label in (("function_call", "call"), ("functionCall", "call"), ("function_response", "result"),
+                               ("functionResponse", "result"), ("text", "final answer")):
+                if key in part:
+                    detail = part[key].get("name", "") if isinstance(part[key], dict) else ""
+                    timeline.append((time.perf_counter() - t_get, f"{label} {detail}".strip()))
         invocation_id = invocation_id or ev.get("invocation_id") or ev.get("invocationId")
         for part in (ev.get("content") or {}).get("parts") or []:
             for key in ("function_call", "functionCall", "function_response", "functionResponse", "text"):
@@ -57,7 +64,10 @@ async def run(resource: str, user_id: str, message: str) -> int:
     print(f"get():          {(t_get - t0) * 1000:.0f} ms")
     if first_event:
         print(f"first event:    {(first_event - t_get) * 1000:.0f} ms after get()")
-    print(f"total:          {(t_end - t0) * 1000:.0f} ms")
+    print(f"total:          {(t_end - t0) * 1000:.0f} ms (stream {(t_end - t_get) * 1000:.0f} ms)")
+    print("timeline (seconds after the query started):")
+    for at, what in timeline:
+        print(f"  +{at:6.1f}s  {what}")
     return 0 if n else 1
 
 

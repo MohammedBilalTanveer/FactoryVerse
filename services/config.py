@@ -47,6 +47,8 @@ class ServiceSettings(BaseSettings):
     gemini_live_model: str = ""
     gemini_live_voice: str = ""
     gemini_agent_model: str = ""
+    # Vertex location the agent model is called from (e.g. "global"); empty = the runtime/process region.
+    gemini_model_location: str = ""
     gemini_embedding_model: str = ""
     voice_default_language: str = "auto"
 
@@ -56,6 +58,8 @@ class ServiceSettings(BaseSettings):
 
     # Gateway tuning (optional; sensible defaults, not secrets)
     voice_agent_timeout_seconds: float = 60.0
+    # Deployed agent: ~50 s measured per workflow (several model turns + REST tool calls), so a longer budget.
+    voice_agent_runtime_timeout_seconds: float = 150.0
     voice_http_timeout_seconds: float = 15.0
     voice_live_max_reconnects: int = 3
     voice_live_connect_timeout_seconds: float = 30.0

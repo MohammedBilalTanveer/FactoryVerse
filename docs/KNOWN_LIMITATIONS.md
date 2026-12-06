@@ -67,3 +67,11 @@ The authoritative and current list is `docs/UPGRADE_FINAL_REPORT.md` §3–§5. 
 - **Accessibility:** 4 serious axe findings (contrast ×3, label/name mismatch ×1); 0 critical.
 - **Performance:** no valid fps measurement after the multi-floor and label-layer changes.
 - Resolved by this upgrade, so no longer limitations: Studio building/zone/route-graph authoring, stair/lift landings, wall-crossing route validation, machine re-homing, wall archive, persisted `allowOverlap`, ground-shell visibility, shaft slab openings, the drei `Html` unmount error, shared voice/3-D floor state, the atomic voice correction chain, the deterministic repeat-incident clock, events-socket token leakage (tickets), and Docker Compose not having been run.
+
+
+## Agent Runtime (2026-12-06)
+
+* The Factory Operations Agent **is deployed** to Google Agent Runtime and works end to end when called from a machine with Google credentials (real model, real tool calls, proposal -> confirm -> approve -> work order -> audit). Details and exact resource: `docs/AGENT_RUNTIME_DEPLOYMENT.md`.
+* The **public Render backend does not use it yet**: Render has no Google credentials and service-account key creation is blocked by project policy. Keep `AGENT_BACKEND_MODE=offline` there until that is resolved (`docs/AGENT_RUNTIME_DEPLOYMENT.md` section 7).
+* A deployed-agent workflow takes about 50 s (n = 5, measured), far slower than offline rules; user-turn-to-first-spoken-response was not measured.
+* Not run against the remote runtime: browser E2E, microphone/Gemini Live, a remote duplicate-work-order test, Cloud Logging review.

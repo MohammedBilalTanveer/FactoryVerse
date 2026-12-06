@@ -1,4 +1,4 @@
-# FactoryVerse 3D — Features in Depth
+# FactoryVerse — Features in Depth
 
 Team **VOXELNEX** · Build with Google Gemini — PS-02 Voice-Driven Agentic Workflow Automation
 
@@ -23,6 +23,8 @@ This is the single, complete reference for everything that is implemented: front
 15. [Development setup, Blender pipeline and tests](#15-development-setup-blender-pipeline-and-tests)
 16. [Honest status: verified and not verified](#16-honest-status-verified-and-not-verified)
 17. [Known limitations (summary) and document map](#17-known-limitations-summary-and-document-map)
+18. [Changes since the quality-pass upgrade (hosting, Agent Runtime, 3-D fixes, account switching)](#18-changes-since-the-quality-pass-upgrade-2026-12-06)
+19. [Role-by-role guide and how to test it](#19-role-by-role-guide-and-how-to-test-it)
 
 ---
 
@@ -414,7 +416,7 @@ Startup auto-seeds when there are no assets (`AUTO_SEED`); `python -m app.seed [
 | File | Content |
 |---|---|
 | `data/seed/asset_registry.json` | The nine machines (identity, zone, line, footprint, position, rotation, model key, nav node, view position, interaction radius, aliases, SOP links), telemetry definitions per equipment type, and the `demo-default` scenario |
-| `data/seed/factory_layout.json` | Site "VOXELNEX Demo Plant" (`VXN-01`, Asia/Kolkata), 2 buildings, 9 zones, walls and openings (8 exterior + 12 interior segments), 33 navigation nodes (9 asset-approach, 8 aisle, 8 zone-entry, 3 door, 3 junction, 1 entrance, 1 outdoor) and 33 edges, default start `DOOR_WEST`, camera presets. Used only to build layout revision 1 |
+| `data/seed/factory_layout.json` | Site "FactoryVerse Demo Plant" (`VXN-01`, Asia/Kolkata), 2 buildings, 9 zones, walls and openings (8 exterior + 12 interior segments), 33 navigation nodes (9 asset-approach, 8 aisle, 8 zone-entry, 3 door, 3 junction, 1 entrance, 1 outdoor) and 33 edges, default start `DOOR_WEST`, camera presets. Used only to build layout revision 1 |
 | `data/seed/approval_rules.json` | Priority rules, approval thresholds (INR 25 000), TTLs (confirmation 30 min, approval 24 h), duplicate window 72 h, approver roles |
 | `data/seed/spare_parts.json` | 17 sample parts (INR), racks `WH-A`…`WH-D`, `approvedAlternatives` as the only source of substitutes. Deliberate cases: `SP-ROB-LNR-350` (torch liner) is **out of stock** with approved alternative `SP-ROB-LNR-350A` (4 in stock); `SP-ROB-CPM-024` (coolant pump) is out of stock with **no** alternative; `SP-HYD-PRV-250` has 1 in stock. Stock status: out of stock when available ≤ 0, low when available ≤ reorder level |
 | `data/seed/maintenance_history.json` | 19 records `MH-0001`…`MH-0019` across all assets. Key dates: CNC-A01 vibration 2026-10-14 (MH-0001, the repeat-incident demo), HYD-P01 vibration 2026-09-22 (MH-0006) |
@@ -941,7 +943,7 @@ Two independent choices:
 
 | Backend | Selected (in `auto`) when | Notes |
 |---|---|---|
-| `AGENT_RUNTIME` | `AGENT_RUNTIME_RESOURCE_NAME` is set | Remote ADK app on Agent Runtime. Only this may be called "deployed agent". Not deployed on this machine |
+| `AGENT_RUNTIME` | `AGENT_RUNTIME_RESOURCE_NAME` is set | Remote ADK app on Agent Runtime. Only this may be called "deployed agent". Deployed 2026-12-06 (see docs/AGENT_RUNTIME_DEPLOYMENT.md); the public backend does not use it yet |
 | `LOCAL_ADK` | Gemini credentials **and** `GEMINI_AGENT_MODEL` | `google.adk.runners.Runner` with an in-memory session service; a fresh ADK session per workflow run so corrections never inherit stale evidence |
 | `OFFLINE_RULES` | neither | Deterministic orchestrator, no LLM |
 
@@ -1073,7 +1075,7 @@ Note on analytics: the `viewAnalytics` permission belongs to MANAGER and PLANT_A
 ### 11.1 Sign-in screen (`SignInScreen`)
 
 * Purpose: one-click entry with a seeded demo role. No password field, nothing typed or shown.
-* Layout (the sign-in hero): a full-height dark page with a faint engineering-grid backdrop (`.grid-backdrop`) and a soft cyan glow at the top. A gradient brand tile with the factory icon, the title "FactoryVerse 3D" (30 px), the tagline "Talk to Your Factory" in a cyan-to-blue gradient, and the line "Digital-twin-style factory prototype · simulated telemetry · does not control machinery". Below, a translucent glass card ("Sign in with a demo role" / "Demo accounts only. You can switch role later from the top bar.") fades in and holds the role rows. Each row has a user-icon tile, the display name, an uppercase cyan role pill, the blurb and a chevron; it lifts slightly and gets a cyan border on hover.
+* Layout (the sign-in hero): a full-height dark page with a faint engineering-grid backdrop (`.grid-backdrop`) and a soft cyan glow at the top. A gradient brand tile with the factory icon, the title "FactoryVerse" (30 px), the tagline "Talk to Your Factory" in a cyan-to-blue gradient, and the line "Digital-twin-style factory prototype · simulated telemetry · does not control machinery". Below, a translucent glass card ("Sign in with a demo role" / "Demo accounts only. You can switch role later from the top bar.") fades in and holds the role rows. Each row has a user-icon tile, the display name, an uppercase cyan role pill, the blurb and a chevron; it lifts slightly and gets a cyan border on hover.
 * Data: `GET /api/auth/demo-users` lists the five seeded users; each row shows display name, role label and a one-line blurb:
 
 | Role | Blurb on the sign-in screen |
@@ -1437,7 +1439,7 @@ Source of truth: `data/seed/factory_layout.json`, served by `GET /api/factory/la
 | Main Factory (`MAIN_FACTORY`) | `[-48,-30]` to `[48,30]` (96 x 60 m) | 11.0 / 13.5 m | 8 x 8 m |
 | Utilities Building (`UTILITIES_BLOCK`) | `[52,-30]` to `[66,-12]` (14 x 18 m) | 6.0 / 7.0 m | 7 x 6 m |
 
-Site: "VOXELNEX Demo Plant" (`VXN-01`, timezone Asia/Kolkata). The layout holds 8 exterior and 12 interior wall segments with openings (two loading-dock openings on the south side, a main entrance, a roller door, a personnel door), 33 navigation nodes and 33 edges, default start node `DOOR_WEST`, and the camera preset (overview position `[-20, 78, 92]`, target `[4, 0, 0]`, human eye height 1.7).
+Site: "FactoryVerse Demo Plant" (`VXN-01`, timezone Asia/Kolkata). The layout holds 8 exterior and 12 interior wall segments with openings (two loading-dock openings on the south side, a main entrance, a roller door, a personnel door), 33 navigation nodes and 33 edges, default start node `DOOR_WEST`, and the camera preset (overview position `[-20, 78, 92]`, target `[4, 0, 0]`, human eye height 1.7).
 
 Structure that is generated: exterior and interior walls with opening details (jambs, exit signs), lattice roof trusses on every grid line, purlins, roof sheets with skylight strips, a grid of high-bay LED fixtures (instanced), floor finishes per zone, floor markings (walkways, machine keep-out hazard lines, keep-clear hatching), signage, and overhead services (compressed-air header with drops, cable ladder, ventilation duct). Zone props (benches, racking, pallets, cabinets, trolleys, fire points) are placed relative to zone bounds and filtered against machine footprints and the navigation corridor so they never block a route.
 
@@ -1679,7 +1681,7 @@ What the backend suites cover (`backend/tests`): migrations up/down/up on an emp
 ### 16.2 Not verified (do not claim)
 
 1. **Live hybrid retrieval.** The Gemini key returns 403 `API_KEY_SERVICE_BLOCKED` for `BatchEmbedContents`; no embedding exists, so no hybrid score, no tuned `KNOWLEDGE_SEMANTIC_MIN`. The app honestly reports `KEYWORD_ONLY` with a `modeReason`.
-2. **Real Gemini Live and a real ADK agent run** (not started; the Live gateway was checked only against a fake Live session; `root_agent` constructs but never ran against a model), and **Agent Runtime** deployment (dry run only).
+2. **Real Gemini Live and a real ADK agent run** (not started; the Live gateway was checked only against a fake Live session; `root_agent` constructs but never ran against a model), and a browser run against the deployed **Agent Runtime** (the runtime itself is deployed and was exercised from a script, see section 18.3).
 3. **Frames per second after the multi-floor work.** The 40 fps target was not re-measured; the harness numbers in section 14.12 come from a heavily loaded machine. Earlier single-floor readings (about 53 fps at medium, 34 fps at low on Intel integrated graphics in the in-app browser pane) are not controlled benchmarks.
 4. **Voice navigation to a newly added machine was not run live.** Only the `/api/assets/resolve` path and the guided route from the UI were exercised.
 5. **Kannada-English and Hindi-English voice.** Only the offline classifier and confirmation lexicon (typed text) are tested; the UI labels it "validation pending".
@@ -1703,3 +1705,69 @@ The authoritative list is `KNOWN_LIMITATIONS.md`. Summary by theme:
 * **Auth:** demo login is development only (disabled when `APP_ENV=production`); WebSocket tokens travel in the query string.
 
 **Document map.** `README.md` (how to run), `docs/FEATURES_IN_DEPTH.md` (this file), `docs/API_CONTRACTS.md` (wire contracts), `docs/KNOWN_LIMITATIONS.md` (gap list), `docs/DEMO_SCRIPT.md` (walkthrough). Code of record: `backend/app` (API, services, models, `core/permissions.py`), `backend/alembic/versions` (0001-0003), `services/voice` and `services/agent`, `frontend/src` (`scene`, `features`, `app`), `frontend/src/types/contracts.ts`, `data/seed`, `data/sops`, `blender/scripts`, `scripts`.
+
+
+---
+
+## 18. Changes since the quality-pass upgrade (2026-12-06)
+
+Naming: the product is **FactoryVerse**; **VOXELNEX is the team name** (sign-in footer "Built by Team VOXELNEX", README and this document). The seeded plant is now named "FactoryVerse Demo Plant" in `data/seed/factory_layout.json` (an already-seeded database keeps the old name until the layout is re-seeded or a new revision is published with the new site name).
+
+### 18.1 Upgrade work already integrated (sessions A to F)
+Multi-floor model and floor-aware 3-D, Configuration Studio, knowledge library with keyword retrieval, floor-aware navigation, hardening and the test suites described in sections 8, 9, 13 and 14. Test totals at the end of this change: frontend 199 passed (vitest), `tsc` clean, production build OK; services suite 113 passed; backend suite (excluding the security and RAG folders, which are run separately) 183 passed.
+
+### 18.2 Hosting
+* `render.yaml` (repo root): backend web service, static frontend service and a free Postgres. The backend runs with `APP_ENV=local` so the one-click demo sign-in works on the public demo (it is disabled when `APP_ENV` is production-like). Defaults: `TELEMETRY_SIMULATOR_ENABLED=false`, `AGENT_BACKEND_MODE=offline`, `WS_ALLOW_QUERY_TOKEN=false`, `TRUST_PROXY_HEADERS=true`. `alembic upgrade head` must run before the API starts.
+* The database URL validator rewrites `postgres://` and `postgresql://` to `postgresql+psycopg2://` (SQLAlchemy 2.1 would otherwise pick psycopg3, which is not installed). Test: `backend/tests/test_config_hardening.py`.
+* Frontend on Vercel (or the Render static site): `VITE_API_BASE_URL` and `VITE_WS_BASE_URL` are build-time values; the backend `CORS_ORIGINS` must list the frontend origin.
+
+### 18.3 Google Agent Runtime
+The Factory Operations Agent (ADK, 12 tools, none of which can approve, reject, commit or publish) is deployed to Google Agent Runtime (resource `projects/937294182605/locations/asia-south1/reasoningEngines/5203882981147541504`, runtime identity `factoryverse-agent-runtime`, token from Secret Manager, model called at location `global`). The backend invokes it over plain HTTPS (`services/agent/remote_runtime.py`) when `AGENT_BACKEND_MODE=agent_runtime`; `services/agent/invoker.py` never silently falls back to another backend. Measured from a laptop: about 41 to 56 s per workflow (5 of 5 real runs succeeded). The Render backend needs Google credentials (`GOOGLE_APPLICATION_CREDENTIALS` secret file) to call it; until that is set and the chain is repeated from Render, do not say the public app uses it. Full detail: `docs/AGENT_RUNTIME_DEPLOYMENT.md`.
+
+### 18.4 3-D camera and floor fixes
+Bugs reproduced in the app and fixed in `scene/camera/CameraRig.tsx`, with pure helpers in `scene/utils/floors.ts` (`exploreFloorPose`, `floorBand`; unit tests in `scene/__tests__/floors.test.ts`):
+1. **Choosing "ALL" while in Explore** flew the camera to the overview but left the mode switch on Explore. The mode now changes to Overview together with the camera.
+2. **Explore / walk-through of the First Floor** started at ground level. Explore now starts at eye height (3.4 m) above the selected floor's own slab, and choosing another floor while exploring flies to that floor's eye height. Measured in the browser: First Floor explore camera at y = 8.4 m (slab at 5 m); Ground Floor explore camera at eye level inside the hall.
+3. **Seeing the first floor from the ground floor.** With one floor selected, floors above it are not drawn, and in Explore the camera and its target are clamped to a vertical band between that floor's slab and the next slab, so it cannot rise through the ceiling. In "ALL" view everything is drawn on purpose, so the underside of the first floor is visible from below. Exploded view is not clamped.
+Not measured: frame rate after these changes; the exact video of the report could not be replayed, so the third item was checked by reasoning and one browser pass, not by repeating the recording.
+
+### 18.5 Navigation bar and account switching
+* Top bar: the logo, the main links (they scroll sideways instead of overlapping when the window is narrow), search (from 768 px), live-status chips (from 1536 px) and the account button. The breadcrumb appears from 1280 px. Checked in the browser pane at 634 px and at desktop width; not checked on a phone.
+* **Account button** (always visible, top right): initials avatar, name and role. The menu shows "Signed in as ...", a **Switch account** list (the five demo people with initials and role, no password), the demo reset for supervisors and managers, and "Sign out (back to the sign-in page)". Switching resets cached data and the workflow panel so the new role never sees the previous role's screens.
+* Sign-in page: its text now points to the account button.
+
+### 18.6 Dev proxy noise
+`frontend/vite.config.ts`: the `/ws` proxy no longer prints `ws proxy error: ECONNABORTED` or `ws proxy socket error` when a tab reloads or closes mid-stream; unexpected socket errors are still logged. Restart `npm run dev` after pulling this change. Verified to type-check; not exercised against a reload storm.
+
+### 18.7 Telemetry simulator and the deployed agent (operations notes)
+`TELEMETRY_SIMULATOR_ENABLED=true` starts a background task (`app/services/telemetry.py`) that every `TELEMETRY_INTERVAL_SECONDS` (default 5) inserts one sample per metric per asset and prunes rows older than 48 hours. It is allowed with `APP_ENV=local` and refused when the app is production-like. On a free Render database set the interval to 30 s or more to keep writes and row count small; leaving it off keeps the demo deterministic (history and statuses are seeded). It is independent of the agent: `AGENT_RUNTIME_RESOURCE_NAME` only matters together with `AGENT_BACKEND_MODE=agent_runtime` and Google credentials.
+
+---
+
+## 19. Role-by-role guide and how to test it
+
+Sign in with any demo person, then use the account button (top right) to switch. All data is simulated.
+
+| Person | Role | Can do | Cannot do |
+|---|---|---|---|
+| Ravi Kumar | Operator | walk the 3-D plant, find machines, report a fault (voice or typed), read knowledge | approve, see Analytics, see Configuration |
+| Anita Rao | Technician | everything an operator does, plus progress assigned work orders | approve, Analytics, Configuration |
+| Meera Iyer | Supervisor | approve or reject proposals (four-eyes), commit approved work, view audit, view Configuration (read only), manage and approve knowledge documents, reset the demo | edit or publish the layout, see Analytics |
+| Arjun Shetty | Manager | all supervisor rights plus Analytics | edit or publish the layout |
+| Vikram Nair | Plant admin | edit and publish the factory layout, manage knowledge, Analytics, view Configuration | approve work orders |
+
+### 19.1 Pages
+* **Factory World**: the 3-D plant. Camera modes Overview, Explore (walk with WASD, Q/E for height) and Inspect; floor selector (ALL, First Floor, Ground Floor; Normal / Cutaway / Exploded; room focus); machine list with status; clicking a machine opens its panel with telemetry, history and "Report a fault"; a route button flies the camera to a machine.
+* **Maintenance**: work orders and fault reports with status, asset and priority filters ("Mine only").
+* **Approvals**: the supervisor queue of proposals waiting for approval; the link shows the pending count. Operators see a message to switch to a supervisor.
+* **Inventory**: spare parts and stock levels used by proposals.
+* **Knowledge**: SOPs and manuals with search and citations; supervisors and above can upload and approve documents.
+* **Analytics** (manager, plant admin): plant-wide simulated KPIs.
+* **Configuration** (supervisor and above to view, plant admin to edit): the Configuration Studio for floors, rooms, walls, machines, validation, publish, history and rollback.
+
+### 19.2 Test paths (about 10 minutes)
+1. Sign in as Ravi (operator): Factory World, select a machine, report "CNC Milling Centre A is vibrating" in the voice panel (typed). A proposal appears waiting for worker confirmation; confirm it.
+2. Account button, switch to Meera (supervisor): Approvals shows the request; approve it. Maintenance now shows the work order; the audit trail records proposed, confirmed, approved and created.
+3. Switch back to Ravi: Configuration and Analytics are hidden. Meera sees Configuration read-only; Arjun sees Analytics; Vikram can edit and publish.
+4. 3-D: pick Ground Floor, Explore, tilt and walk; choose First Floor (the camera rises to that floor); choose ALL (the mode returns to Overview).
+5. Automated: `scripts/run-all-tests.ps1`, or `npx vitest run` in `frontend`, `pytest` in `backend`, `pytest services/tests`.

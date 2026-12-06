@@ -3,7 +3,7 @@
   "site": {
     "id": "VOXELNEX_DEMO_PLANT",
     "code": "VXN-01",
-    "name": "VOXELNEX Demo Plant",
+    "name": "FactoryVerse Demo Plant",
     "timezone": "Asia/Kolkata",
     "description": "Digital-twin-style factory prototype with simulated telemetry."
   },

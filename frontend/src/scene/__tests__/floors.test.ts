@@ -5,7 +5,7 @@ import { seedAssets, seedLayout, bfsRoute } from '../dev/adapter';
 import { getMaterials } from '../materials/library';
 import { buildFloorLevel } from '../architecture/levels';
 import {
-  EXPLODE_GAP_M, assetFloorId, diffById, explodeOffset, floorBaseY, floorCameraPreset, floorContentHash, floorDetail,
+  EXPLODE_GAP_M, assetFloorId, diffById, explodeOffset, floorBand, floorBaseY, floorCameraPreset, exploreFloorPose, floorContentHash, floorDetail,
   isMultiFloor, legacyLayout, spaceCameraPreset, spaceNeedsFinish, splitRoute, visibleFloorIds,
 } from '../utils/floors';
 
@@ -112,6 +112,26 @@ describe('camera presets', () => {
     const room = spaceCameraPreset(layout, 'SP_1F_TESTING_ROOM')!;
     expect(room.target[0]).toBeCloseTo(-34);
     expect(floorCameraPreset(layout, 'nope')).toBeNull();
+  });
+});
+
+describe('walk-through pose and floor band', () => {
+  it('walks the selected floor at eye height above ITS slab, not the ground', () => {
+    const p = exploreFloorPose(layout, FIRST_FLOOR_ID)!;
+    expect(p.position[1]).toBeGreaterThan(5 + 2);
+    expect(p.position[1]).toBeLessThan(5 + 5);
+    expect(exploreFloorPose(layout, GF)!.position[1]).toBeLessThan(5);
+    expect(exploreFloorPose(layout, FIRST_FLOOR_ID, 'EXPLODED')!.position[1]).toBeCloseTo(p.position[1] + EXPLODE_GAP_M);
+    expect(exploreFloorPose(layout, 'nope')).toBeNull();
+  });
+  it('keeps a ground-floor camera under the first floor slab', () => {
+    const band = floorBand(layout, GF)!;
+    const f1 = layout.floors!.find((f) => f.id === FIRST_FLOOR_ID)!;
+    expect(band.maxY).toBeLessThan(f1.elevationM);
+    expect(band.minY).toBeGreaterThan(0);
+    expect(floorBand(layout, FIRST_FLOOR_ID)!.minY).toBeGreaterThan(f1.elevationM);
+    expect(floorBand(layout, GF, 'EXPLODED')).toBeNull();
+    expect(floorBand(layout, 'nope')).toBeNull();
   });
 });
 

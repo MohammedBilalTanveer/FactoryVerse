@@ -43,3 +43,7 @@ Honest framing: the Studio can add the floor, rooms and a machine, validate, pre
 | C5 | Any role | **Test query** tab: "spindle vibration is high on the milling centre", asset `CNC-A01` | Chips show `Mode: Keyword only` and the reason (the live hybrid run is blocked by the Gemini key); citations show SOP code, version, section, page and scores; a query with no approved match shows "No approved procedure found" |
 
 Do not claim hybrid retrieval, Gemini Live or latency figures unless they were measured in this run. If the mic misbehaves, use push-to-talk or typed input (same pipeline).
+
+## Optional: show the deployed Google agent
+
+Only when the backend you are demoing has `AGENT_BACKEND_MODE=agent_runtime` (not the case on the public Render backend yet, see `docs/AGENT_RUNTIME_DEPLOYMENT.md`). Say that a Google-hosted ADK agent is doing the evidence gathering and that the FastAPI backend still decides priority, permissions and approval. Expect about 50 seconds per report (measured), so narrate while the activity feed fills. The top bar must show the agent backend as *Agent Runtime*; if it shows *rules*, do not claim otherwise.

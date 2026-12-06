@@ -1,4 +1,4 @@
-"""FactoryVerse 3D backend — FastAPI application.
+"""FactoryVerse backend — FastAPI application.
 
 Run (from backend/):  ../.venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8130
 """
@@ -93,7 +93,7 @@ def docs_enabled_for(s) -> bool:
 
 
 _docs = docs_enabled_for(settings)
-app = FastAPI(title="FactoryVerse 3D API", version=settings.app_version, lifespan=lifespan,
+app = FastAPI(title="FactoryVerse API", version=settings.app_version, lifespan=lifespan,
               docs_url="/docs" if _docs else None, redoc_url="/redoc" if _docs else None,
               openapi_url="/openapi.json" if _docs else None)
 # innermost first; the last one added is the outermost

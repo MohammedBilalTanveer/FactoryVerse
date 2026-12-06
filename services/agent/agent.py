@@ -73,10 +73,27 @@ def _model() -> str:
     return os.environ.get("GEMINI_AGENT_MODEL", "").strip()
 
 
-def build_agent(model: str | None = None) -> Agent:
+def _model_location() -> str:
+    return os.environ.get("GEMINI_MODEL_LOCATION", "").strip()
+
+
+def _model_ref(model: str, location: str):
+    """A plain model id uses the runtime's own region. Some models are only served from another Vertex location
+    (for example ``global``), so when a location is given the model carries its own Vertex client location. This is
+    independent of where the Agent Runtime itself runs."""
+    if model and location:
+        from google.adk.models import Gemini
+
+        return Gemini(model=model, client_kwargs={"enterprise": True, "location": location})
+    return model
+
+
+def build_agent(model: str | None = None, location: str | None = None) -> Agent:
     return Agent(
         name=AGENT_NAME,
-        model=model if model is not None else _model(),
+        model=_model_ref(
+            model if model is not None else _model(), location if location is not None else _model_location()
+        ),
         description="Resolves factory assets, gathers simulated telemetry, history, approved SOPs and spare parts, "
         "and prepares maintenance proposals for worker confirmation.",
         instruction=INSTRUCTION,

@@ -188,6 +188,37 @@ export function floorCameraPreset(layout: FactoryLayout, floorId: string, mode?:
   const f = floorMap(layout).get(floorId);
   return f ? rectPose(geometryBounds(f.footprint), floorBaseY(f, mode), 14) : null;
 }
+/** Eye height used when walking a floor. */
+export const FLOOR_EYE_M = 3.4;
+
+/**
+ * Walk-through pose on a floor: eye height above THAT floor's slab (never the ground), looking at the floor's
+ * centre. Used when Explore starts, or the selected floor changes while exploring.
+ */
+export function exploreFloorPose(layout: FactoryLayout, floorId: string, mode?: FloorViewMode): CamPose | null {
+  const f = floorMap(layout).get(floorId);
+  if (!f) return null;
+  const b = geometryBounds(f.footprint);
+  const cx = (b[0] + b[2]) / 2;
+  const cz = (b[1] + b[3]) / 2;
+  const base = floorBaseY(f, mode);
+  const depth = Math.max(8, (b[3] - b[1]) * 0.42);
+  return { position: [cx - 4, base + FLOOR_EYE_M, cz + depth], target: [cx, base + 1.4, cz] };
+}
+
+/**
+ * Vertical band a free camera must stay inside while one floor is selected: above its slab and below the next
+ * floor's slab (or the roof line for the top floor). Null for 'ALL' / unknown floor / exploded stacks.
+ */
+export function floorBand(layout: FactoryLayout, floorId: string, mode?: FloorViewMode): { minY: number; maxY: number } | null {
+  const f = floorMap(layout).get(floorId);
+  if (!f || mode === 'EXPLODED') return null;
+  const above = activeFloors(layout)
+    .filter((x) => x.buildingId === f.buildingId && x.elevationM > f.elevationM)
+    .map((x) => x.elevationM)[0];
+  const eave = layout.buildings.find((x) => x.id === f.buildingId)?.eaveHeight ?? f.elevationM + 9;
+  return { minY: f.elevationM + 0.5, maxY: (above ?? Math.max(eave, f.elevationM + 4)) - 0.4 };
+}
 export function spaceCameraPreset(layout: FactoryLayout, spaceId: string, mode?: FloorViewMode): CamPose | null {
   const s = layout.spaces?.find((x) => x.id === spaceId);
   const f = s && floorMap(layout).get(s.floorId);

@@ -42,7 +42,7 @@ function NavItem({ to, children, badge }: { to: string; children: string; badge?
       end={to === '/'}
       className={({ isActive }) =>
         clsx(
-          'relative flex h-8 items-center gap-1.5 rounded-lg px-3 text-[14px] font-medium transition-colors',
+          'relative flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[14px] font-medium whitespace-nowrap transition-colors xl:px-3',
           focusRing,
           isActive ? 'bg-graphite-700/80 text-graphite-100 shadow-[inset_0_-2px_0_var(--color-accent-500)]' : 'text-graphite-400 hover:bg-graphite-800 hover:text-graphite-100',
         )
@@ -66,14 +66,16 @@ export function TopBar() {
   const pending = usePendingApprovals();
   const isSupervisor = can(role, 'approve');
   return (
-    <header className="relative z-20 flex h-14 shrink-0 items-center gap-3 border-b border-graphite-700 bg-graphite-900/90 px-4 shadow-[0_1px_0_rgb(255_255_255/0.04),0_6px_20px_rgb(0_0_0/0.25)] backdrop-blur">
-      <div className="flex min-w-0 shrink items-center gap-2.5" style={{ maxWidth: 'clamp(9rem, 17vw, 26rem)' }}>
+    <header className="relative z-20 flex h-14 shrink-0 items-center gap-2 border-b border-graphite-700 bg-graphite-900/90 px-3 shadow-[0_1px_0_rgb(255_255_255/0.04),0_6px_20px_rgb(0_0_0/0.25)] backdrop-blur lg:gap-3 lg:px-4">
+      <div className="flex min-w-0 shrink-0 items-center gap-2.5 xl:shrink" style={{ maxWidth: 'clamp(2rem, 17vw, 26rem)' }}>
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-accent-400 to-accent-600 text-graphite-950 shadow-md shadow-accent-600/30">
           <IconFactory size={18} />
         </span>
-        <Breadcrumb />
+        <div className="hidden min-w-0 xl:block">
+          <Breadcrumb />
+        </div>
       </div>
-      <nav aria-label="Main" className="flex shrink-0 items-center gap-1">
+      <nav aria-label="Main" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <NavItem to="/">Factory World</NavItem>
         <NavItem to="/maintenance">Maintenance</NavItem>
         <NavItem to="/approvals" badge={isSupervisor ? pending.data?.length : undefined}>
@@ -84,9 +86,11 @@ export function TopBar() {
         {can(role, 'viewAnalytics') && <NavItem to="/analytics">Analytics</NavItem>}
         {can(role, 'viewFactoryConfiguration') && <NavItem to="/configuration">Configuration</NavItem>}
       </nav>
-      <div className="ml-auto flex min-w-0 items-center gap-2">
-        <AssetSearch />
-        <div className="hidden items-center gap-1.5 lg:flex">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="hidden md:block">
+          <AssetSearch />
+        </div>
+        <div className="hidden items-center gap-1.5 2xl:flex">
           <EventsChip />
           <HealthChips />
         </div>

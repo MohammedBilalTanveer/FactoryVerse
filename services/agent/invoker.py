@@ -27,6 +27,7 @@ from typing import Any, AsyncIterator, Callable, Optional
 from services.config import ServiceSettings, export_genai_env, gemini_credentials, resolve_auth
 from services.redact import describe_exception
 
+from .remote_runtime import AgentRuntimeClient
 from .offline_orchestrator import WorkflowObserver, _NullObserver, build_readback, run_offline_workflow
 from .schemas import ClarificationCandidate, WorkflowRequest, WorkflowResult
 from .tools import BackendClient, is_error
@@ -271,10 +272,18 @@ class AgentInvoker:
         self._runner = None
         self._session_service = None
         self._remote = None
+        self._remote_token_provider = None  # tests inject a fake token source
 
     @property
     def backend(self) -> str:
         return self.selection.backend
+
+    def _timeout_for(self, backend: str) -> float:
+        """A deployed agent makes several model turns and REST tool calls: measured ~50 s per workflow, so it gets its
+        own, longer budget (never shorter than the general one)."""
+        if backend == "AGENT_RUNTIME":
+            return max(self.settings.voice_agent_runtime_timeout_seconds, self.settings.voice_agent_timeout_seconds)
+        return self.settings.voice_agent_timeout_seconds
 
     def _client(self, user_id: str, session_id: Optional[str], correlation_id: Optional[str] = None) -> BackendClient:
         client = BackendClient(
@@ -304,14 +313,14 @@ class AgentInvoker:
                 cap = _Capture()
                 source = self._remote_events if backend == "AGENT_RUNTIME" else self._local_events
                 await asyncio.wait_for(
-                    _consume_events(source(request, user_id), obs, cap), timeout=self.settings.voice_agent_timeout_seconds
+                    _consume_events(source(request, user_id), obs, cap), timeout=self._timeout_for(backend)
                 )
                 result = merge_agent_result(_parse_final(cap.final_text), cap, backend)
         except asyncio.TimeoutError:
             result = WorkflowResult(
                 stage="FAILED_RETRYABLE",
                 agent_backend=backend,
-                error={"code": "UPSTREAM_UNAVAILABLE", "message": f"{backend} did not finish within {self.settings.voice_agent_timeout_seconds}s"},
+                error={"code": "UPSTREAM_UNAVAILABLE", "message": f"{backend} did not finish within {self._timeout_for(backend):g}s"},
                 readback_text="The maintenance agent timed out. Nothing was submitted; please try again.",
             )
         except Exception as exc:  # noqa: BLE001 - surfaced honestly to the caller
@@ -359,7 +368,7 @@ class AgentInvoker:
             self._export_genai_env()
             self._session_service = InMemorySessionService()
             self._runner = Runner(
-                app_name=APP_NAME, agent=build_agent(self.settings.gemini_agent_model), session_service=self._session_service
+                app_name=APP_NAME, agent=build_agent(self.settings.gemini_agent_model, self.settings.gemini_model_location), session_service=self._session_service
             )
         # A fresh ADK session per workflow run: corrections never inherit stale evidence.
         session = await self._session_service.create_session(
@@ -375,24 +384,12 @@ class AgentInvoker:
             async for ev in self._remote_source(request, user_id):
                 yield ev
             return
-        name = self.settings.agent_runtime_resource_name.strip()
         if self._remote is None:
-            m = re.match(r"projects/([^/]+)/locations/([^/]+)/reasoningEngines/[^/]+$", name)
-            if not m:
-                raise ValueError(f"AGENT_RUNTIME_RESOURCE_NAME is not a reasoningEngines resource name: {name!r}")
-            project, location = m.group(1), m.group(2)
-
-            def _get():
-                import vertexai
-
-                client = vertexai.Client(project=project, location=location)
-                return client.agent_engines.get(name=name)
-
-            self._remote = await asyncio.to_thread(_get)
-        remote = self._remote
-        session = await remote.async_create_session(user_id=user_id, state=self._session_state(request))
-        session_id = session.get("id") if isinstance(session, dict) else getattr(session, "id", None)
-        async for ev in remote.async_stream_query(
-            message=build_agent_prompt(request), user_id=user_id, session_id=session_id
-        ):
+            # Plain HTTPS client (no vertexai SDK: ~220 MB of memory). Raises ValueError for a malformed name.
+            self._remote = AgentRuntimeClient(
+                self.settings.agent_runtime_resource_name.strip(), token_provider=self._remote_token_provider
+            )
+        # One session per workflow run and per worker: corrections never inherit another worker's or run's evidence.
+        session_id = await self._remote.create_session(user_id, self._session_state(request))
+        async for ev in self._remote.stream_query(build_agent_prompt(request), user_id, session_id):
             yield ev

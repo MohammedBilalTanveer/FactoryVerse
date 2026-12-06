@@ -11,9 +11,32 @@ import { errorMessage } from '@/services/apiClient';
 import { can, ROLE_LABEL } from '@/utils/roles';
 import { ConfirmDialog } from '@/components/ui/Dialog';
 import { InlineError, focusRing } from '@/components/ui/primitives';
-import { IconChevronDown, IconLogout, IconRefresh, IconSpinner, IconUser } from '@/components/ui/icons';
+import { IconChevronDown, IconLogout, IconRefresh, IconSpinner } from '@/components/ui/icons';
 
-/** Current user + demo role switcher + demo reset (supervisor/manager). */
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('');
+
+function Avatar({ name, size = 'sm', active = false }: { name: string; size?: 'sm' | 'md'; active?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={clsx(
+        'flex shrink-0 items-center justify-center rounded-full font-semibold',
+        size === 'sm' ? 'h-6 w-6 text-[11px]' : 'h-7 w-7 text-[12px]',
+        active ? 'bg-accent-500 text-graphite-950' : 'bg-graphite-700 text-graphite-100',
+      )}
+    >
+      {initials(name)}
+    </span>
+  );
+}
+
+/** Account menu: who is signed in, one-click "Switch account" (demo roles) with the role of each person, demo reset (supervisor/manager) and sign out. */
 export function UserMenu() {
   const user = useAuthStore((s) => s.user);
   const demoLogin = useAuthStore((s) => s.demoLogin);
@@ -71,16 +94,28 @@ export function UserMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className={clsx('flex h-7 items-center gap-2 rounded-md border border-graphite-700 bg-graphite-900 px-2 hover:border-graphite-500', focusRing)}
+        aria-label={`Account: ${user.displayName}, ${ROLE_LABEL[user.role]}. Switch account or sign out`}
+        title="Switch account or sign out"
+        className={clsx('flex h-9 items-center gap-2 rounded-lg border border-graphite-600 bg-graphite-850 py-1 pr-2 pl-1.5 hover:border-accent-500', focusRing)}
       >
-        <IconUser size={14} className="text-graphite-400" />
-        <span className="hidden text-[13px] whitespace-nowrap text-graphite-100 2xl:inline">{user.displayName}</span>
-        <span className="text-[11px] font-semibold tracking-wider text-accent-400 uppercase">{ROLE_LABEL[user.role]}</span>
+        <Avatar name={user.displayName} active />
+        <span className="hidden flex-col items-start leading-tight md:flex">
+          <span className="text-[13px] font-medium whitespace-nowrap text-graphite-100">{user.displayName}</span>
+          <span className="text-[10px] font-semibold tracking-wider whitespace-nowrap text-accent-400 uppercase">{ROLE_LABEL[user.role]}</span>
+        </span>
         <IconChevronDown size={13} className="text-graphite-400" />
       </button>
       {open && (
-        <div role="menu" aria-label="Account and demo controls" className="absolute top-8 right-0 z-50 w-64 rounded-lg border border-graphite-600 bg-graphite-850 py-1 shadow-lg shadow-black/40">
-          <div className="px-3 py-1.5 text-[12px] font-semibold tracking-wider text-graphite-400 uppercase">Switch demo role</div>
+        <div role="menu" aria-label="Account and demo controls" className="absolute top-10 right-0 z-50 w-72 rounded-lg border border-graphite-600 bg-graphite-850 py-1 shadow-lg shadow-black/40">
+          <div className="flex items-center gap-2 px-3 py-2">
+            <Avatar name={user.displayName} size="md" active />
+            <div className="min-w-0 leading-tight">
+              <div className="truncate text-[13px] font-medium text-graphite-100">{user.displayName}</div>
+              <div className="text-[11px] text-graphite-400">Signed in as {ROLE_LABEL[user.role]}</div>
+            </div>
+          </div>
+          <div className="border-t border-graphite-700 px-3 pt-2 pb-1 text-[12px] font-semibold tracking-wider text-graphite-400 uppercase">Switch account</div>
+          <p className="px-3 pb-1 text-[12px] text-graphite-400">Pick another demo person to see the app as that role. No password needed.</p>
           {users.isPending && <div className="px-3 py-1.5 text-[13px] text-graphite-400">Loading…</div>}
           {users.isError && <div className="px-3 py-1.5 text-[13px] text-status-crit">Demo users unavailable</div>}
           {users.data?.map((u) => (
@@ -93,7 +128,10 @@ export function UserMenu() {
               onClick={() => void switchTo(u.username)}
               className={clsx('flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-graphite-700 disabled:cursor-default', focusRing)}
             >
-              <span className={u.username === user.username ? 'text-accent-400' : 'text-graphite-100'}>{u.displayName}</span>
+              <span className="flex items-center gap-2">
+                <Avatar name={u.displayName} active={u.username === user.username} />
+                <span className={u.username === user.username ? 'text-accent-400' : 'text-graphite-100'}>{u.displayName}</span>
+              </span>
               <span className="flex items-center gap-1.5 text-[11px] tracking-wider text-graphite-400 uppercase">
                 {signingInAs === u.username && <IconSpinner size={12} />}
                 {ROLE_LABEL[u.role]}
@@ -125,7 +163,7 @@ export function UserMenu() {
             }}
             className={clsx('flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-graphite-100 hover:bg-graphite-700', focusRing)}
           >
-            <IconLogout size={13} /> Sign out
+            <IconLogout size={13} /> Sign out (back to the sign-in page)
           </button>
         </div>
       )}

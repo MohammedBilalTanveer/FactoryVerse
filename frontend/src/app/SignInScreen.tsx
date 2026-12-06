@@ -45,7 +45,7 @@ export function SignInScreen() {
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-accent-400 to-accent-600 text-graphite-950 shadow-lg shadow-accent-600/30">
             <IconFactory size={30} />
           </div>
-          <h1 className="text-3xl font-semibold tracking-tight text-graphite-100">FactoryVerse 3D</h1>
+          <h1 className="text-3xl font-semibold tracking-tight text-graphite-100">FactoryVerse</h1>
           <p className="mt-1 bg-gradient-to-r from-accent-400 to-status-info bg-clip-text text-lg font-medium text-transparent">Talk to Your Factory</p>
           <p className="mx-auto mt-3 max-w-md text-[13px] text-graphite-400">Digital-twin-style factory prototype · simulated telemetry · does not control machinery</p>
         </div>
@@ -55,7 +55,7 @@ export function SignInScreen() {
             <h2 id="signin-title" className="text-[16px] font-semibold text-graphite-100">
               Sign in with a demo role
             </h2>
-            <p className="mt-0.5 text-[13px] text-graphite-400">Demo accounts only. You can switch role later from the top bar.</p>
+            <p className="mt-0.5 text-[13px] text-graphite-400">Demo accounts only. You can switch account later from the account button at the top right.</p>
           </div>
           <div className="p-4">
             {users.isPending && <SkeletonRows rows={4} />}
@@ -106,6 +106,7 @@ export function SignInScreen() {
             Backend: {health.isPending ? 'checking…' : health.isError ? 'unreachable' : `${health.data.status} · v${health.data.version}`}
           </span>
         </p>
+        <p className="mt-2 text-center text-[11px] text-graphite-500">Built by Team VOXELNEX · Build with Google Gemini</p>
         {users.isError && (
           <div className="mt-2 flex justify-center">
             <Button size="sm" variant="ghost" onClick={() => void health.refetch()}>

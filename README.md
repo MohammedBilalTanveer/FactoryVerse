@@ -1,4 +1,4 @@
-# FactoryVerse 3D — *Talk to Your Factory*
+# FactoryVerse — *Talk to Your Factory*
 
 Team **VOXELNEX** · Build with Google Gemini — PS-02 Voice-Driven Agentic Workflow Automation
 
@@ -71,3 +71,8 @@ scripts/         dev.ps1, dev-postgres.ps1, stop-postgres.ps1
 - Run every gate locally: `powershell -ExecutionPolicy Bypass -File scripts/run-all-tests.ps1 [-E2E] [-Docker]`. It writes `docs/evidence/TEST_RUN_*.md`.
 - Results, real-Gemini status, open risks and the readiness verdict: `docs/UPGRADE_FINAL_REPORT.md`. Security: `docs/security/`. Production Docker: `docker-compose.yml` + `infra/docker/` (verified with `scripts/docker-verify.ps1`).
 - Production-like envs (`APP_ENV` other than development/local/test) disable demo login and reset, require real secrets and a CORS list, and accept WebSocket auth only through single-use tickets (`POST /api/auth/ws-ticket`).
+
+
+## Agent Runtime (Google)
+
+The Factory Operations Agent is deployed to Google Agent Runtime (see `docs/AGENT_RUNTIME_DEPLOYMENT.md` for the resource name, the exact commands, measured latency and the open blocker for the public backend). Deploy or update with `infra/agent-runtime/deploy.py` (idempotent); smoke-test with `infra/agent-runtime/smoke_test.py`. Select it with `AGENT_BACKEND_MODE=agent_runtime` and `AGENT_RUNTIME_RESOURCE_NAME`; the offline and local ADK modes are unchanged.
