@@ -69,8 +69,8 @@ export function TopBar() {
   const isSupervisor = can(role, 'approve');
   const t = useT();
   return (
-    <header className="relative z-20 flex h-14 shrink-0 items-center gap-2 border-b border-graphite-700 bg-graphite-900/90 px-3 shadow-[0_1px_0_rgb(255_255_255/0.04),0_6px_20px_rgb(0_0_0/0.25)] backdrop-blur lg:gap-3 lg:px-4">
-      <div className="flex min-w-0 shrink-0 items-center gap-2.5 xl:shrink" style={{ maxWidth: 'clamp(2rem, 17vw, 26rem)' }}>
+    <header className="relative z-20 flex h-14 shrink-0 items-center gap-2 border-b border-graphite-700 bg-graphite-900/90 px-3 shadow-[0_1px_0_rgb(255_255_255/0.04),0_6px_20px_rgb(0_0_0/0.25)] lg:gap-3 lg:px-4">
+      <div className="flex min-w-8 shrink-[20] items-center gap-2.5" style={{ maxWidth: 'clamp(2rem, 20vw, 26rem)' }}>
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-accent-400 to-accent-600 text-graphite-950 shadow-md shadow-accent-600/30">
           <IconFactory size={18} />
         </span>
@@ -78,7 +78,7 @@ export function TopBar() {
           <Breadcrumb />
         </div>
       </div>
-      <nav aria-label={t('nav.main')} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <nav aria-label={t('nav.main')} className="flex min-w-0 shrink grow-0 basis-auto items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <NavItem to="/" label="nav.world" />
         <NavItem to="/maintenance" label="nav.maintenance" />
         <NavItem to="/approvals" label="nav.approvals" badge={isSupervisor ? pending.data?.length : undefined} />
@@ -87,7 +87,7 @@ export function TopBar() {
         {can(role, 'viewAnalytics') && <NavItem to="/analytics" label="nav.analytics" />}
         {can(role, 'viewFactoryConfiguration') && <NavItem to="/configuration" label="nav.configuration" />}
       </nav>
-      <div className="ml-auto flex shrink-0 items-center gap-2">
+      <div className="ml-auto flex shrink-[2] items-center gap-2">
         <div className="hidden md:block">
           <AssetSearch />
         </div>

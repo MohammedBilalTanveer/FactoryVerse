@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { isApiError } from '@/services/apiClient';
 import { AuthGate } from './AuthGate';
+import { BackendWakeCard } from './BackendWakeCard';
 import { useHtmlLang } from '@/i18n';
 
 export function createQueryClient() {
@@ -31,6 +32,7 @@ export function App() {
       <BrowserRouter>
         <AuthGate />
       </BrowserRouter>
+      <BackendWakeCard />
     </QueryClientProvider>
   );
 }

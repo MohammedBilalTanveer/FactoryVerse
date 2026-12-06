@@ -22,6 +22,12 @@ AFFIRMATIVE_PHRASES = [
     # Kannada (transliterated)
     "houdu", "howdu", "haudu", "hoon", "hu", "sari", "saari", "sariyaagide", "maadi", "madi", "maadu",
     "aagli", "agli", "aaythu", "aytu", "kalisi", "submit maadi", "confirm maadi",
+    # Hindi (Devanagari; speech transcripts usually arrive in this script). Not yet reviewed by a native speaker.
+    "हां", "हाँ", "हा", "हाँ जी", "हां जी", "जी हां", "जी हाँ", "जी", "ठीक है", "सही है", "सही", "कर दो", "करो", "कीजिए",
+    "कर दीजिए", "भेज दो", "सबमिट", "सबमिट करो", "सबमिट कीजिए", "सबमिट कर दो", "कन्फर्म", "कन्फ़र्म", "कन्फर्म करो",
+    "कन्फर्म कीजिए", "यस", "ओके", "ओके सबमिट", "जरूर", "ज़रूर",
+    # Kannada (script). Not yet reviewed by a native speaker.
+    "ಹೌದು", "ಸರಿ", "ಸರಿ ಇದೆ", "ಆಯ್ತು", "ಆಗಲಿ", "ಮಾಡಿ", "ಮಾಡು", "ಸಬ್ಮಿಟ್", "ಸಬ್ಮಿಟ್ ಮಾಡಿ", "ಕನ್ಫರ್ಮ್", "ಕನ್ಫರ್ಮ್ ಮಾಡಿ", "ಯೆಸ್", "ಓಕೆ", "ಕಳುಹಿಸಿ",
 ]
 NEGATIVE_PHRASES = [
     # English
@@ -31,6 +37,9 @@ NEGATIVE_PHRASES = [
     "nahi", "nahin", "na", "mat", "mat karo", "mat bhejo", "rehne do", "ruko mat", "band karo", "cancel karo",
     # Kannada
     "illa", "beda", "bedaa", "beda beda", "maadbeda", "madbeda", "beku illa", "cancel maadi", "nillisi",
+    # Hindi / Kannada (script)
+    "नहीं", "नही", "ना", "मत", "मत करो", "मत भेजो", "कैंसिल", "कैंसल", "कैंसिल करो", "रद्द करो", "बंद करो",
+    "ಇಲ್ಲ", "ಬೇಡ", "ಮಾಡಬೇಡ", "ಕ್ಯಾನ್ಸಲ್", "ನಿಲ್ಲಿಸಿ",
 ]
 HEDGE_PHRASES = [
     # English hedges, corrections and deferrals
@@ -41,19 +50,24 @@ HEDGE_PHRASES = [
     "shayad", "pata nahi", "pata nahin", "baad mein", "ruko", "ek minute", "kya", "kyun", "lekin", "par",
     # Kannada
     "gottilla", "gotilla", "amele", "aamele", "swalpa iri", "yaake", "enu", "aadre", "beda ansutte",
+    # Hindi / Kannada (script)
+    "शायद", "पता नहीं", "बाद में", "रुको", "एक मिनट", "क्या", "क्यों", "लेकिन", "ಗೊತ್ತಿಲ್ಲ", "ಆಮೇಲೆ", "ಯಾಕೆ", "ಏನು", "ಆದರೆ",
 ]
 
 
+WORD = r"\w\u0900-\u097F\u0C80-\u0CFF"  # \w misses Devanagari/Kannada vowel signs, so list the blocks explicitly
+
+
 def _norm(text: str) -> str:
-    t = text.lower().replace("’", "'").replace("`", "'")
-    t = re.sub(r"[^\w\s'?]", " ", t)
+    t = text.lower().replace("’", "'").replace("`", "'").replace("।", " ").replace("॥", " ")
+    t = re.sub(r"[^" + WORD + r"\s'?]", " ", t)
     return re.sub(r"\s+", " ", t).strip()
 
 
 def _find(phrases: list[str], text: str) -> list[tuple[int, int, str]]:
     hits = []
     for p in sorted(phrases, key=len, reverse=True):
-        for m in re.finditer(rf"(?<![\w']){re.escape(p)}(?![\w'])", text):
+        for m in re.finditer(rf"(?<![{WORD}']){re.escape(p)}(?![{WORD}'])", text):
             hits.append((m.start(), m.end(), p))
     return hits
 
@@ -100,13 +114,13 @@ def classify(utterance: str | None) -> Classification:
     if affs:
         # leftover content words (e.g. "yes the press one") make it uncertain
         leftovers = [w for w in rest2.split() if w not in {"it", "please", "the", "this", "that", "now", "ji",
-                                                          "sir", "madam", "work", "order", "request", "go"}]
+                                                          "sir", "madam", "work", "order", "request", "go", "जी", "कृपया", "प्लीज", "इसे", "आप", "ಜೀ", "ದಯವಿಟ್ಟು"}]
         return "AFFIRMATIVE" if not leftovers else "AMBIGUOUS"
     return "AMBIGUOUS"
 
 
-_PREFIX_NEGATORS = {"not", "dont", "don't", "do not", "never", "mat", "no"}
-_SUFFIX_NEGATORS = {"beda", "bedaa", "illa", "nahi", "nahin", "mat", "maadbeda", "madbeda"}
+_PREFIX_NEGATORS = {"not", "dont", "don't", "do not", "never", "mat", "no", "मत", "नहीं", "नही"}
+_SUFFIX_NEGATORS = {"beda", "bedaa", "illa", "nahi", "nahin", "mat", "maadbeda", "madbeda", "नहीं", "नही", "मत", "ಬೇಡ", "ಇಲ್ಲ"}
 
 
 def _negates(text: str, negs: list[str], affs: list[str]) -> bool:
@@ -116,10 +130,10 @@ def _negates(text: str, negs: list[str], affs: list[str]) -> bool:
     for a in affs:
         ok = False
         for n in _PREFIX_NEGATORS:
-            if re.search(rf"(?<![\w']){re.escape(n)} {re.escape(a)}(?![\w'])", joined):
+            if re.search(rf"(?<![{WORD}']){re.escape(n)} {re.escape(a)}(?![{WORD}'])", joined):
                 ok = True
         for n in _SUFFIX_NEGATORS:
-            if re.search(rf"(?<![\w']){re.escape(a)} {re.escape(n)}(?![\w'])", joined):
+            if re.search(rf"(?<![{WORD}']){re.escape(a)} {re.escape(n)}(?![{WORD}'])", joined):
                 ok = True
         if not ok:
             return False

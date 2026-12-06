@@ -50,7 +50,7 @@ export function AssetDrawer({ assetId }: { assetId: string }) {
   const metrics = telemetry.data?.latest ?? a.latestTelemetry;
 
   return (
-    <div className="flex flex-col gap-4 p-3">
+    <div className="flex min-h-full flex-col gap-4 px-3 pt-3">
       <header>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -74,32 +74,14 @@ export function AssetDrawer({ assetId }: { assetId: string }) {
           ))}
         </nav>
         {a.activeWorkOrder && (
-          <p className="mt-2 flex items-center gap-2 text-[13px]">
-            <span className="text-graphite-400">Active:</span>
+          <p className="mt-2.5 flex flex-wrap items-center gap-2 rounded-lg border border-graphite-700 bg-graphite-850 px-2.5 py-1.5 text-[13px]">
+            <span className="text-graphite-400">Active work order</span>
             <Link to={`/maintenance?wo=${a.activeWorkOrder.workOrderId}`} className={clsx('font-mono text-accent-400 hover:underline', focusRing)}>
               {a.activeWorkOrder.workOrderNumber ?? a.activeWorkOrder.requestNumber}
             </Link>
             <Chip tone={WORK_ORDER_STATUS_META[a.activeWorkOrder.status].tone}>{WORK_ORDER_STATUS_META[a.activeWorkOrder.status].label}</Chip>
           </p>
         )}
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          <Button size="sm" variant="primary" icon={<IconNavigate size={13} />} onClick={() => void navigateTo({ assetId: a.assetId }, a.name)}>
-            Navigate
-          </Button>
-          <Button size="sm" icon={<IconWrench size={13} />} onClick={() => setReporting(true)} disabled={!can(role, 'reportFault')}>
-            Report fault
-          </Button>
-          <Button
-            size="sm"
-            icon={<IconEye size={13} />}
-            onClick={() => {
-              useFactoryStore.getState().selectAsset(a.assetId);
-              useFactoryStore.getState().setCameraMode('inspect');
-            }}
-          >
-            Inspect
-          </Button>
-        </div>
       </header>
 
       <section aria-labelledby="telemetry-h">
@@ -204,6 +186,25 @@ export function AssetDrawer({ assetId }: { assetId: string }) {
         </div>
         {telemetry.data && <p className="mt-1 text-[11px] text-graphite-400">Updated {formatDateTime(metrics[0]?.recordedAt)}</p>}
       </section>
+
+      <div className="sticky bottom-0 z-10 -mx-3 mt-auto flex flex-wrap gap-1.5 border-t border-graphite-700 bg-graphite-900 px-3 py-2.5">
+        <Button size="sm" variant="primary" icon={<IconNavigate size={13} />} onClick={() => void navigateTo({ assetId: a.assetId }, a.name)}>
+          Navigate
+        </Button>
+        <Button size="sm" icon={<IconWrench size={13} />} onClick={() => setReporting(true)} disabled={!can(role, 'reportFault')}>
+          Report fault
+        </Button>
+        <Button
+          size="sm"
+          icon={<IconEye size={13} />}
+          onClick={() => {
+            useFactoryStore.getState().selectAsset(a.assetId);
+            useFactoryStore.getState().setCameraMode('inspect');
+          }}
+        >
+          Inspect
+        </Button>
+      </div>
 
       <ReportFaultDialog asset={a} open={reporting} onClose={() => setReporting(false)} />
       <SopViewer target={sop} onClose={() => setSop(null)} />

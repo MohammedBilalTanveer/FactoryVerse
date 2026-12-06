@@ -113,11 +113,14 @@ AFFIRMATIVE = [
     "ok submit", "okay submit", "correct", "that's right", "thats right", "sure",
     "haan", "haa", "haanji", "han ji", "ji haan", "theek hai", "thik hai", "kar do", "kardo",
     "houdu", "haudu", "sari", "maadi", "madi", "hogli", "aagli", "agli",
+    "हां", "हाँ", "हा", "जी हां", "जी हाँ", "ठीक है", "कर दो", "सबमिट", "सबमिट करो", "कन्फर्म", "यस", "ओके",
+    "ಹೌದು", "ಸರಿ", "ಆಯ್ತು", "ಮಾಡಿ", "ಸಬ್ಮಿಟ್", "ಕನ್ಫರ್ಮ್",
 ]
 NEGATIVE = [
     "no", "nope", "cancel", "cancel it", "don't", "dont", "do not", "stop", "abort", "never mind", "nevermind",
     "nahi", "nahin", "mat karo", "rehne do", "cancel karo",
     "illa", "beda", "bedi", "cancel maadi", "beda bidi",
+    "नहीं", "नही", "मत करो", "कैंसिल", "रद्द करो", "ಇಲ್ಲ", "ಬೇಡ", "ಕ್ಯಾನ್ಸಲ್",
 ]
 CORRECTION_MARKERS = [
     "i meant", "i mean", "meant", "not the", "wait", "actually", "instead", "sorry", "wrong machine",
@@ -140,13 +143,14 @@ def normalise(text: str) -> str:
     t = text.lower()
     t = re.sub(r"[—–]", " , ", t)  # em/en dash → separator
     t = re.sub(r"[_]", " ", t)
-    t = re.sub(r"[^\w\s,'-]", " ", t)
+    t = t.replace("।", " ").replace("॥", " ")
+    t = re.sub(r"[^\w\s,'\u0900-\u097F\u0C80-\u0CFF-]", " ", t)
     t = re.sub(r"\s+", " ", t).strip()
     return t
 
 
 def _contains_phrase(text: str, phrase: str) -> bool:
-    return re.search(r"(?<![\w-])" + re.escape(phrase) + r"(?![\w-])", text) is not None
+    return re.search(r"(?<![\w\u0900-\u097F\u0C80-\u0CFF-])" + re.escape(phrase) + r"(?![\w\u0900-\u097F\u0C80-\u0CFF-])", text) is not None
 
 
 @dataclass

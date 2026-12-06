@@ -41,7 +41,7 @@ export interface ProposalCardProps {
   className?: string;
 }
 
-function newer(a: WorkOrder | undefined, b: WorkOrder): WorkOrder {
+export function newer(a: WorkOrder | undefined, b: WorkOrder): WorkOrder {
   if (!a) return b;
   return (a.version ?? 0) >= (b.version ?? 0) ? a : b;
 }

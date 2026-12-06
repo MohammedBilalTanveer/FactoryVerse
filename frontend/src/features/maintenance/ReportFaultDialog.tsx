@@ -6,6 +6,7 @@
  */
 import { clsx } from 'clsx';
 import { useEffect, useMemo, useState } from 'react';
+import { useOptionalVoice } from '@/features/voice-ui/VoiceProvider';
 import { Link } from 'react-router-dom';
 import type {
   ActionType,
@@ -307,6 +308,12 @@ function ProposalStep({ asset, report, onCreated }: { asset: AssetDetail | Asset
 
 export function ReportFaultDialog({ asset, open, onClose }: { asset: AssetDetail | Asset; open: boolean; onClose: () => void }) {
   const [report, setReport] = useState<CreateFaultReportResponse | null>(null);
+  const voice = useOptionalVoice();
+  // The modal owns the keyboard and focus: release a held microphone so the dock never shows a stale "Listening".
+  useEffect(() => {
+    if (open) voice?.stopCapture();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   useEffect(() => {
     if (!open) setReport(null);
   }, [open]);

@@ -19,8 +19,9 @@ import { useFactoryStore } from '@/store/factoryStore';
 import { useWorkflowStore } from '@/store/workflowStore';
 import { toast } from '@/store/toastStore';
 import { ErrorState, IconButton, Skeleton, Tabs, focusRing } from '@/components/ui/primitives';
-import { IconChevronLeft, IconChevronRight, IconClose, IconMap } from '@/components/ui/icons';
+import { IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconClose, IconMap } from '@/components/ui/icons';
 import { AssetDrawer } from '@/features/assets/AssetDrawer';
+import { useLiveRequestStatus } from '@/hooks/useLiveRequestStatus';
 import { ProposalCard } from '@/features/maintenance/ProposalCard';
 import { useOptionalVoice } from '@/features/voice-ui/VoiceProvider';
 import { WORK_ORDER_STATUS_META } from '@/utils/status';
@@ -50,7 +51,19 @@ function RequestPanel() {
   );
 }
 
+/** Live FPS readout. Own subscription so the once-a-second sample does not re-render the whole page and 3D scene props. */
+function PerfBadge() {
+  const perf = useFactoryStore((s) => s.performance);
+  if (!perf) return null;
+  return (
+    <span className="text-[11px] text-graphite-400 tabular-nums" title={`${perf.drawCalls} draw calls · ${perf.triangles.toLocaleString()} triangles`}>
+      {Math.round(perf.fps)} fps · {perf.quality}
+    </span>
+  );
+}
+
 function RightDrawer() {
+  const liveStatus = useLiveRequestStatus();
   const open = useFactoryStore((s) => s.drawerOpen);
   const tab = useFactoryStore((s) => s.drawerTab);
   const selected = useFactoryStore((s) => s.selectedAssetId);
@@ -58,11 +71,11 @@ function RightDrawer() {
   // The request tab is visible whenever a proposal exists; the drawer opens on a new proposal.
   const effectiveTab = tab === 'request' && !active ? 'asset' : tab === 'asset' && !selected && active ? 'request' : tab;
   if (!open || (!selected && !active)) return null;
-  const awaiting = active?.snapshot && active.snapshot.status === 'AWAITING_WORKER_CONFIRMATION';
+  const awaiting = liveStatus === 'AWAITING_WORKER_CONFIRMATION';
   return (
     <aside
       aria-label={effectiveTab === 'asset' ? 'Asset details' : 'Maintenance request'}
-      className="pointer-events-auto absolute top-3 right-3 bottom-3 flex w-[360px] flex-col overflow-hidden rounded-lg border border-graphite-700 glass-bg shadow-lg shadow-black/30 2xl:w-[400px]"
+      className="pointer-events-auto absolute top-3 right-3 bottom-3 flex w-[360px] flex-col overflow-hidden rounded-lg border border-graphite-700 glass-bg shadow-lg shadow-black/30 max-md:top-auto max-md:right-3 max-md:bottom-[112px] max-md:left-3 max-md:h-[min(58vh,520px)] max-md:w-auto 2xl:w-[400px]"
     >
       <div className="flex items-center justify-between border-b border-graphite-700 pr-1.5 pl-1">
         <Tabs
@@ -80,7 +93,7 @@ function RightDrawer() {
                       <span className="flex items-center gap-1.5">
                         Request
                         {awaiting && <span className="h-1.5 w-1.5 rounded-full bg-accent-400" aria-label="awaiting confirmation" />}
-                        <span className="text-[11px] text-graphite-400">{WORK_ORDER_STATUS_META[active.snapshot.status].label}</span>
+                        <span className="text-[11px] text-graphite-400">{WORK_ORDER_STATUS_META[liveStatus ?? active.snapshot.status].label}</span>
                       </span>
                     ),
                   },
@@ -92,7 +105,7 @@ function RightDrawer() {
           <IconClose size={14} />
         </IconButton>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto pb-20">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         {effectiveTab === 'asset' && selected ? <AssetDrawer key={selected} assetId={selected} /> : <RequestPanel />}
       </div>
     </aside>
@@ -113,7 +126,6 @@ export function FactoryWorldPage() {
   const cameraPose = useFactoryStore((s) => s.cameraPose);
   const leftOpen = useFactoryStore((s) => s.leftPanelOpen);
   const drawerOpen = useFactoryStore((s) => s.drawerOpen);
-  const perf = useFactoryStore((s) => s.performance);
   const hasProposal = useWorkflowStore((s) => !!s.active);
 
   // multi-floor view state lives in the shared store (voice, selection and the accessible navigator use it too)
@@ -148,6 +160,7 @@ export function FactoryWorldPage() {
   }, [selectedAssetId]);
 
   const [leftTab, setLeftTab] = useState<'assets' | 'places'>('assets');
+  const [mapOpen, setMapOpen] = useState(true);
   // Escape ends guided navigation (keyboard alternative to the Stop button)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -241,10 +254,10 @@ export function FactoryWorldPage() {
         {leftOpen ? (
           <aside
             aria-label="Asset directory"
-            className="pointer-events-auto absolute top-3 bottom-[232px] left-3 flex w-[272px] flex-col overflow-hidden rounded-lg border border-graphite-700 glass-bg shadow-lg shadow-black/30"
+            className={clsx('pointer-events-auto absolute top-3 left-3 flex w-[288px] flex-col overflow-hidden rounded-lg border border-graphite-700 glass-bg shadow-lg shadow-black/30', mapOpen ? 'bottom-[232px]' : 'bottom-[52px]', 'max-md:bottom-[120px] max-md:w-[calc(100vw-1.5rem)]', panelOpenRight && 'max-lg:hidden')}
           >
             <div className="flex items-center justify-between border-b border-graphite-700 py-1 pr-1 pl-3">
-              <h2 className="text-[12px] font-semibold tracking-wider text-graphite-300 uppercase">Zones & assets</h2>
+              <h2 className="text-[13px] font-semibold tracking-wide text-graphite-100">Asset Explorer</h2>
               <IconButton label="Collapse asset directory" onClick={() => useFactoryStore.getState().setLeftPanelOpen(false)}>
                 <IconChevronLeft size={14} />
               </IconButton>
@@ -268,7 +281,7 @@ export function FactoryWorldPage() {
             onClick={() => useFactoryStore.getState().setLeftPanelOpen(true)}
             className={clsx('pointer-events-auto absolute top-3 left-3 flex h-8 items-center gap-1.5 rounded-lg border border-graphite-700 glass-bg px-2.5 text-[13px] text-graphite-200 hover:border-graphite-500', focusRing)}
           >
-            Zones & assets <IconChevronRight size={13} />
+            Asset Explorer <IconChevronRight size={13} />
           </button>
         )}
 
@@ -302,18 +315,21 @@ export function FactoryWorldPage() {
         {/* Bottom left: minimap + legend */}
         <section
           aria-label="Minimap and status legend"
-          className="pointer-events-auto absolute bottom-3 left-3 w-[272px] overflow-hidden rounded-lg border border-graphite-700 glass-bg shadow-lg shadow-black/30"
+          className="pointer-events-auto absolute bottom-3 left-3 w-[288px] overflow-hidden rounded-lg border border-graphite-700 glass-bg shadow-lg shadow-black/30 max-md:hidden"
         >
-          <div className="flex items-center justify-between px-2.5 pt-1.5">
+          <div className="flex items-center justify-between py-1 pr-1 pl-2.5">
             <h2 className="flex items-center gap-1.5 text-[12px] font-semibold tracking-wider text-graphite-300 uppercase">
               <IconMap size={12} /> Plan view
             </h2>
-            {perf && (
-              <span className="text-[11px] text-graphite-400 tabular-nums" title={`${perf.drawCalls} draw calls · ${perf.triangles.toLocaleString()} triangles`}>
-                {Math.round(perf.fps)} fps · {perf.quality}
-              </span>
-            )}
+            <span className="flex items-center gap-1">
+              <PerfBadge />
+              <IconButton label={mapOpen ? 'Collapse plan view' : 'Expand plan view'} aria-expanded={mapOpen} onClick={() => setMapOpen((o) => !o)}>
+                {mapOpen ? <IconChevronDown size={14} /> : <IconChevronUp size={14} />}
+              </IconButton>
+            </span>
           </div>
+          {mapOpen && (
+          <>
           <div className="h-[132px] px-2 pt-1">
             <FactoryMinimap
               layout={layout.data}
@@ -330,6 +346,8 @@ export function FactoryWorldPage() {
           <div className="border-t border-graphite-700 px-2.5 py-1.5">
             <StatusLegend assets={assets.data} />
           </div>
+          </>
+          )}
         </section>
 
         <RightDrawer />

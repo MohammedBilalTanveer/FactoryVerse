@@ -26,27 +26,27 @@ function AssetRow({ asset, selected }: { asset: Asset; selected: boolean }) {
         onMouseEnter={() => useFactoryStore.getState().setHighlights([asset.assetId])}
         onMouseLeave={() => useFactoryStore.getState().setHighlights([])}
         className={clsx(
-          'w-full rounded-md px-2 py-1 text-left',
+          'w-full rounded-md border-l-2 px-2.5 py-1.5 text-left',
           focusRing,
-          selected ? 'bg-graphite-700' : 'hover:bg-graphite-800',
+          selected ? 'border-accent-400 bg-graphite-700' : 'border-transparent hover:bg-graphite-800',
         )}
+        title={`${asset.name} (${asset.assetId}), ${meta.label}`}
       >
-        <div className="flex items-center justify-between gap-2">
-          <span className={clsx('truncate text-[14px]', selected ? 'font-medium text-graphite-100' : 'text-graphite-200')}>{asset.name}</span>
-          <span className={clsx('flex shrink-0 items-center gap-1 text-[11px] font-medium', TONE_TEXT[meta.tone])}>
+        <div className="flex items-start justify-between gap-2">
+          <span className={clsx('min-w-0 text-[13.5px] leading-snug break-words', selected ? 'font-semibold text-graphite-100' : 'text-graphite-200')}>{asset.name}</span>
+          <span className={clsx('mt-0.5 flex shrink-0 items-center gap-1 text-[11px] font-medium', TONE_TEXT[meta.tone])}>
             <span className={clsx('h-1.5 w-1.5 rounded-full', TONE_BG[meta.tone])} aria-hidden="true" />
             {meta.label}
           </span>
         </div>
-        <div className="flex items-center gap-1.5 text-[12px] text-graphite-400">
-          <span className="font-mono">{asset.assetId}</span>
-          {badge && (
-            <span className={clsx('truncate', TONE_TEXT[WORK_ORDER_STATUS_META[badge.status].tone])}>
-              · {badge.workOrderNumber ?? badge.requestNumber} {WORK_ORDER_STATUS_META[badge.status].label.toLowerCase()}
-            </span>
-          )}
-          {!badge && asset.openWorkOrderCount > 0 && <span>· {asset.openWorkOrderCount} open</span>}
-        </div>
+        <div className="mt-0.5 font-mono text-[11.5px] tracking-tight whitespace-nowrap text-graphite-400">{asset.assetId}</div>
+        {badge && (
+          <div className={clsx('mt-0.5 flex items-center gap-1 text-[11.5px]', TONE_TEXT[WORK_ORDER_STATUS_META[badge.status].tone])}>
+            <span className="font-mono whitespace-nowrap">{badge.workOrderNumber ?? badge.requestNumber}</span>
+            <span className="truncate">{WORK_ORDER_STATUS_META[badge.status].label}</span>
+          </div>
+        )}
+        {!badge && asset.openWorkOrderCount > 0 && <div className="mt-0.5 text-[11.5px] text-graphite-400">{asset.openWorkOrderCount} open</div>}
       </button>
     </li>
   );

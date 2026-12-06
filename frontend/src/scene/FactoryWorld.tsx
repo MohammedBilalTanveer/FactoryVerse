@@ -190,7 +190,7 @@ export function FactoryWorld(props: FactoryWorldProps & FactoryWorldExtras) {
             setDpr((d) => Math.max(0.75, d - 0.25));
             setAdaptive((q) => (q === 'high' ? 'medium' : 'low'));
           }}
-          onIncline={() => setDpr((d) => Math.min(1.25, d + 0.25))}
+          // no onIncline: raising the pixel ratio again resizes the canvas, which flashes the whole scene
           flipflops={3} ms={150} iterations={6}
         />
         <fog attach="fog" args={[HORIZON_COLOR, 210, 580]} />

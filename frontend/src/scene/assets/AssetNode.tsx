@@ -208,7 +208,7 @@ export function AssetNode({ asset, selected, highlighted, hovered, cameraMode, p
         ) : (
           <div
             style={{
-              minWidth: selected ? 190 : 0,
+              minWidth: 0,
               padding: '6px 9px',
               borderRadius: 6,
               background: 'rgba(16,20,27,0.88)',
@@ -235,9 +235,6 @@ export function AssetNode({ asset, selected, highlighted, hovered, cameraMode, p
             )}
             {selected && (
               <>
-                <div style={{ marginTop: 4, fontSize: 11, color: '#98a3b3' }}>
-                  {asset.zoneName} · {asset.makeModel}
-                </div>
                 {onNavigate && (
                   <button
                     type="button"

@@ -22,7 +22,7 @@ export function AssistantSummaryCard() {
       aria-live="polite"
       aria-label={summary.title}
       data-testid="assistant-summary"
-      className="pointer-events-auto fixed bottom-24 right-4 z-40 w-[min(26rem,calc(100vw-2rem))] rounded-xl border border-graphite-700 bg-graphite-900/95 p-4 shadow-xl backdrop-blur"
+      className="pointer-events-auto fixed bottom-24 right-4 z-40 w-[min(26rem,calc(100vw-2rem))] rounded-xl border border-graphite-700 bg-graphite-900/95 p-4 shadow-xl"
     >
       <div className="flex items-start justify-between gap-2">
         <h2 className="text-[14px] font-semibold text-graphite-50">{summary.title}</h2>

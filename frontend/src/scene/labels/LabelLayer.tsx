@@ -14,6 +14,11 @@ import * as THREE from 'three';
 import type { RenderQuality } from '@/types/spatial';
 import { LABEL_BUDGET, labelOccludedBySlab, selectVisibleLabels, type LabelCandidate, type SlabOccluder } from '../utils/labels';
 
+/** Screen-space safe margins (px, canvas-relative) that scene labels must not enter. */
+const TOP_SAFE_CENTRE = 150; // below camera-mode switch + floor selector
+const TOP_SAFE_EDGE = 40;
+const LEFT_SAFE = 420; // pinned (selected) card stays right of the asset explorer
+
 export interface LabelEntry {
   id: string;
   anchor: THREE.Object3D;
@@ -146,8 +151,14 @@ export function LabelProjector({ quality }: { quality: RenderQuality }) {
         }
         continue;
       }
-      const x = Math.round((c.ndcX * 0.5 + 0.5) * size.width);
-      const y = Math.round((-c.ndcY * 0.5 + 0.5) * size.height);
+      let x = Math.round((c.ndcX * 0.5 + 0.5) * size.width);
+      let y = Math.round((-c.ndcY * 0.5 + 0.5) * size.height);
+      // Keep labels out of the toolbars: the camera-mode and floor selectors sit centred at the top, the
+      // asset explorer panel on the left. Anchored labels slide just clear of them instead of hiding under them.
+      const centred = Math.abs(x - size.width / 2) < 340;
+      const minY = centred ? TOP_SAFE_CENTRE : TOP_SAFE_EDGE;
+      if (y < minY) y = minY;
+      if (c.pinned && x < LEFT_SAFE) x = LEFT_SAFE;
       const key = `${x},${y}`;
       if (t.last.get(el) !== key) {
         el.style.display = '';
