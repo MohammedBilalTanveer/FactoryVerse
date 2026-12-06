@@ -41,7 +41,11 @@ const EYE = 3.4;
 
 export function CameraRig({ layout, assets, mode, selectedAssetId, navigation, onModeChange, onArrive, onPose, floorView, floorOffset, focusSpace, onLeg }: CameraRigProps) {
   const controls = useRef<OrbitControlsImpl>(null);
-  const { camera } = useThree();
+  const { camera, gl } = useThree();
+  /** first-person look input accumulated between frames (radians) and walk distance (m) */
+  const look = useRef({ yaw: 0, pitch: 0, walk: 0 });
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
   const anim = useRef<Anim | null>(null);
   const keys = useRef(new Set<string>());
   const lastPose = useRef(0);
@@ -212,11 +216,52 @@ export function CameraRig({ layout, assets, mode, selectedAssetId, navigation, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigation?.requestId]);
 
+  // first-person look (explore): drag = turn the head (Street View style), wheel sideways = turn, wheel up/down = walk
+  useEffect(() => {
+    const el = gl.domElement;
+    let drag: { x: number; y: number } | null = null;
+    const down = (e: PointerEvent) => {
+      if (modeRef.current !== 'explore' || e.button !== 0) return;
+      drag = { x: e.clientX, y: e.clientY };
+      el.setPointerCapture?.(e.pointerId);
+    };
+    const move = (e: PointerEvent) => {
+      if (!drag || modeRef.current !== 'explore') return;
+      look.current.yaw += (e.clientX - drag.x) * 0.004;
+      look.current.pitch += (e.clientY - drag.y) * 0.004;
+      drag = { x: e.clientX, y: e.clientY };
+    };
+    const up = (e: PointerEvent) => {
+      drag = null;
+      el.releasePointerCapture?.(e.pointerId);
+    };
+    const wheel = (e: WheelEvent) => {
+      if (modeRef.current !== 'explore') return;
+      e.preventDefault();
+      const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey;
+      if (horizontal) look.current.yaw += (e.shiftKey && e.deltaX === 0 ? e.deltaY : e.deltaX) * 0.003;
+      else look.current.walk += -e.deltaY * 0.012;
+    };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => {
+      el.removeEventListener('pointerdown', down);
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      el.removeEventListener('wheel', wheel);
+    };
+  }, [gl]);
+
   // keyboard (explore)
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+      if (modeRef.current === 'explore' && e.key.startsWith('Arrow')) e.preventDefault();
       keys.current.add(e.key.toLowerCase());
     };
     const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
@@ -270,24 +315,45 @@ export function CameraRig({ layout, assets, mode, selectedAssetId, navigation, o
       }
     } else {
       c.enabled = mode !== 'guided';
-      if (mode === 'explore' && keys.current.size) {
-        const speed = (keys.current.has('shift') ? 12 : 5) * dt;
-        const fwd = tmp.set(c.target.x - camera.position.x, 0, c.target.z - camera.position.z).normalize();
-        const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
-        const mv = new THREE.Vector3();
-        if (keys.current.has('w') || keys.current.has('arrowup')) mv.add(fwd);
-        if (keys.current.has('s') || keys.current.has('arrowdown')) mv.sub(fwd);
-        if (keys.current.has('d') || keys.current.has('arrowright')) mv.add(right);
-        if (keys.current.has('a') || keys.current.has('arrowleft')) mv.sub(right);
-        mv.multiplyScalar(speed);
-        if (keys.current.has('e')) mv.y += speed * 0.6;
-        if (keys.current.has('q')) mv.y -= speed * 0.6;
-        const nt = c.target.clone().add(mv);
-        const [cx, cz] = clampToRect(nt.x, nt.z, bounds);
-        nt.set(cx, band ? Math.min(band.maxY, Math.max(band.minY, nt.y)) : Math.min(Math.max(9, maxTop + 4), Math.max(0.3, nt.y)), cz);
-        camera.position.add(nt.clone().sub(c.target));
-        c.target.copy(nt);
-        c.update();
+      if (mode === 'explore') {
+        const k = keys.current;
+        const lk = look.current;
+        // turn with the arrow keys; drag / sideways wheel add to the same yaw
+        const turn = ((k.has('arrowleft') ? 1 : 0) - (k.has('arrowright') ? 1 : 0)) * 1.8 * dt;
+        const moving = k.size > 0 || lk.walk !== 0;
+        if (turn !== 0 || lk.yaw !== 0 || lk.pitch !== 0 || moving) {
+          // current view direction -> yaw / pitch (up stays +Y, so the view can never roll or flip)
+          const dir = tmp.copy(c.target).sub(camera.position);
+          const len = Math.max(0.5, dir.length());
+          let yaw = Math.atan2(dir.x, dir.z);
+          let pitch = Math.asin(Math.max(-1, Math.min(1, dir.y / len)));
+          yaw += turn - lk.yaw; // dragging right turns the view left (grab the world)
+          pitch = Math.max(-1.1, Math.min(1.1, pitch + lk.pitch));
+          lk.yaw = 0;
+          lk.pitch = 0;
+          const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+          const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+          const speed = (k.has('shift') ? 12 : 5) * dt;
+          const mv = new THREE.Vector3();
+          if (k.has('w') || k.has('arrowup')) mv.add(fwd);
+          if (k.has('s') || k.has('arrowdown')) mv.sub(fwd);
+          if (k.has('d')) mv.add(right);
+          if (k.has('a')) mv.sub(right);
+          mv.multiplyScalar(speed);
+          mv.addScaledVector(fwd, lk.walk);
+          lk.walk = 0;
+          if (k.has('e')) mv.y += speed * 0.6;
+          if (k.has('q')) mv.y -= speed * 0.6;
+          const np = camera.position.clone().add(mv);
+          const [cx, cz] = clampToRect(np.x, np.z, bounds);
+          const lo = band ? band.minY : 0.3;
+          const hi = band ? band.maxY : Math.min(Math.max(9, maxTop + 4), 9999);
+          np.set(cx, Math.min(hi, Math.max(lo, np.y)), cz);
+          const reach = 3;
+          camera.position.copy(np);
+          c.target.set(np.x + Math.sin(yaw) * Math.cos(pitch) * reach, np.y + Math.sin(pitch) * reach, np.z + Math.cos(yaw) * Math.cos(pitch) * reach);
+          c.update();
+        }
       }
       if (mode === 'inspect') {
         const as = assets.find((x) => x.assetId === selectedAssetId);
@@ -297,8 +363,7 @@ export function CameraRig({ layout, assets, mode, selectedAssetId, navigation, o
     if (band && mode === 'explore' && !a) {
       // a single selected floor: the camera cannot rise through the ceiling or sink under the slab
       const y = Math.min(band.maxY, Math.max(band.minY, camera.position.y));
-      if (y !== camera.position.y) camera.position.y = y;
-      c.target.y = Math.min(band.maxY, Math.max(band.minY, c.target.y));
+      if (y !== camera.position.y) camera.position.y = y;
     }
     if (camera.position.y < 0.4) camera.position.y = 0.4;
 
@@ -321,5 +386,17 @@ export function CameraRig({ layout, assets, mode, selectedAssetId, navigation, o
       : mode === 'inspect'
         ? { minDistance: 2.5, maxDistance: 18, maxPolarAngle: 1.45 }
         : { minDistance: 1.2, maxDistance: 80, maxPolarAngle: 1.52 };
-  return <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.08} {...limits} />;
+  const firstPerson = mode === 'explore';
+  return (
+    <OrbitControls
+      ref={controls}
+      makeDefault
+      enableDamping
+      dampingFactor={0.08}
+      enableRotate={!firstPerson}
+      enableZoom={!firstPerson}
+      enablePan={!firstPerson}
+      {...limits}
+    />
+  );
 }

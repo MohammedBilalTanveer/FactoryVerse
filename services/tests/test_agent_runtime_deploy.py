@@ -88,4 +88,4 @@ def test_agent_carries_its_own_model_location():
     located = build_agent("gemini-3.8-flash", "global")
     assert located.model.model == "gemini-3.8-flash"
     assert located.model.client_kwargs == {"enterprise": True, "location": "global"}
-    assert len(located.tools) == 12
+    assert len(located.tools) == 13

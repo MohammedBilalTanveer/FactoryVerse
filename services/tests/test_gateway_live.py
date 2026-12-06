@@ -307,3 +307,22 @@ async def test_live_connect_failure_falls_back_to_offline_text_labelled(backend)
     assert frames.last("session.ready")["mode"] == "OFFLINE_TEXT"
     assert frames.last("error")["code"] == "LIVE_UNAVAILABLE"
     await gw.close()
+
+
+async def test_stream_end_without_audio_does_not_enter_processing(backend) -> None:
+    """Regression: a late 'mic released' with nothing spoken used to leave the UI stuck in 'thinking' forever."""
+    gw, frames, genai = await start_live(backend)
+    n = len(frames.json)
+    await gw.handle_message({"type": "audio.stream_end"})
+    assert genai.session.audio_stream_end == 0
+    assert not [f for f in frames.json[n:] if f.get("type") == "state"]
+
+
+async def test_processing_watchdog_recovers_when_model_never_answers(backend) -> None:
+    gw, frames, genai = await start_live(backend)
+    gw.PROCESSING_TIMEOUT_S = 0.2
+    await gw.handle_audio(b"\x01\x00" * 320)
+    await gw.handle_message({"type": "audio.stream_end"})
+    assert frames.last("state")["state"] == "processing"
+    await wait_until(lambda: [f for f in frames.json if f.get("type") == "error" and f.get("code") == "NO_RESPONSE"], timeout=3)
+    assert frames.last("state")["state"] == "listening"

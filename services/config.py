@@ -53,6 +53,9 @@ class ServiceSettings(BaseSettings):
     voice_default_language: str = "auto"
 
     agent_backend_mode: str = "auto"
+    # Try the deterministic rules orchestrator first (about 1-2 s, same backend guards) and use the cloud agent
+    # only when the rules cannot identify the machine. Off by default; set VOICE_FAST_PROPOSALS=true.
+    voice_fast_proposals: bool = False
     agent_runtime_resource_name: str = ""
     agent_runtime_staging_bucket: str = ""
 

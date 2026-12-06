@@ -27,6 +27,7 @@ This is the single, complete reference for everything that is implemented: front
 19. [Role-by-role guide and how to test it](#19-role-by-role-guide-and-how-to-test-it)
 20. [Interface languages (internationalisation)](#20-interface-languages-internationalisation)
 21. [Evaluator's guide (read this first if you are an AI or a reviewer)](#21-evaluators-guide-read-this-first-if-you-are-an-ai-or-a-reviewer)
+22. [Latest update and current verified status (2026-12-06)](#22-latest-update-2026-12-06-what-changed-after-section-21-and-current-verified-status)
 
 ---
 
@@ -1842,3 +1843,56 @@ Prototype scope: simulated data, rectangles-only layout editing, no building rot
 
 ### 21.6 Where to look in the code
 `backend/app` (API, services, permissions, work-order state machine), `backend/alembic/versions` (schema), `services/voice` (gateway), `services/agent` (agent, tools, invoker, Agent Runtime client), `frontend/src/scene` (3-D), `frontend/src/features` (pages), `frontend/src/app` (shell, top bar, account menu), `frontend/src/i18n` (languages), `infra/agent-runtime` (deployment), `data/seed` (sample data), `docs` (contracts, demo script, limitations, deployment).
+
+
+---
+
+## 22. Latest update (2026-12-06): what changed after section 21, and current verified status
+
+**This section supersedes the "Evidence summary" (21.3) and "Not verified" (21.4) rows that mention the Render backend and the agent.** Everything below was done in the latest round; the evidence labels are `TESTED_LOCAL`, `TESTED_PUBLIC` (run against the public Render/Vercel deployment), `IMPLEMENTED` (code exists, not exercised) and `NOT_VERIFIED`. The full table is `docs/RELEASE_VERIFICATION_MATRIX.md`.
+
+### 22.1 Voice-first command centre (new)
+* **Read-only overview questions.** The assistant can now answer "show me all fault reports so far", "only the unresolved ones", "how many work orders", "pending approvals" without running the 40–90 s agent workflow. A new gateway tool `show_overview {topic: fault_reports | work_orders | approvals, unresolved?}` (`services/voice/gateway.py`, `read_queries.py`) reads backend aggregates, builds the spoken sentence from the structured numbers (never from the model) and emits two new WebSocket frames.
+* **New frames.** `ui.navigate_page {page, params}` opens a page; `ui.show_summary {summary}` shows an answer card. Contract in `docs/API_CONTRACTS.md` ("Voice command layer").
+* **Safe navigation.** The front end maps `page` to a fixed path through an allow-list (`features/voice-ui/commandRegistry.ts`): pages world, maintenance, approvals, inventory, analytics, knowledge; for maintenance only `tab`, `status`, `unresolved` with fixed values. Unknown pages, URL-like values and extra params are ignored. The model never supplies a path or URL.
+* **Follow-up context.** The gateway remembers the last overview topic, so "only the unresolved ones" narrows the previous answer.
+* **Answer card.** `AssistantSummaryCard`: title, headline, three counts, up to six bullet rows (top machines with unresolved reports, oldest unresolved), source line (for example `GET /api/fault-reports/summary`), generated time, a SIMULATED badge field, "Open list" button, dismiss button, `role="status"` live region. It is cleared on sign-out and account switch (`store/summaryStore.ts`).
+* **Maintenance page is URL-driven.** The Fault reports tab reads `status` and `unresolved` from the URL and has an "Unresolved only" checkbox, so a voice command, a bookmark and a click all land in the same state.
+* **Offline and Live.** Works in typed offline mode (classifier, English plus romanised Hindi plus Devanagari and Kannada script keywords) and is declared as a Gemini Live tool with a prompt line telling the model to say the returned sentence and not invent numbers.
+
+### 22.2 Canonical "unresolved" definition (new, backend)
+A fault report is **unresolved** if it is OPEN, or LINKED with no linked work order, or LINKED to at least one non-terminal work order (terminal = COMPLETED, REJECTED, CANCELLED, SUPERSEDED). DUPLICATE, CANCELLED and CLOSED are resolved. One SQL expression (`backend/app/services/fault_reports.py::unresolved_clause`) feeds both the list filter `GET /api/fault-reports?unresolved=true` (plus `status`, `assetId`) and the aggregate `GET /api/fault-reports/summary` (total, unresolved, open, linkedActive, linkedClosedOut, closed, duplicate, cancelled, top assets, oldest unresolved, generatedAt, source). Tests: `backend/tests/test_fault_report_summary.py` (counts equal list counts across a state matrix; cancelling a work order returns its report to unresolved; invalid status gives 422; authentication required).
+
+### 22.3 Render to Agent Runtime proof (new, public)
+* Cause of the earlier "agent unavailable": the Render host had no Google credentials (`DefaultCredentialsError` in Render logs). Fixed by adding the invoker service-account key as a Render secret file and `GOOGLE_APPLICATION_CREDENTIALS`.
+* Public proof (TESTED_PUBLIC, 2026-12-06): typed fault → voice gateway → deployed Agent Runtime (real Gemini, real tools) → proposal → operator confirm (200) → operator approve attempt (403) → supervisor approve (200) → audit trail AGENT / OPERATOR / SUPERVISOR. Two runs succeeded (CNC-A01 HIGH priority in 90.7 s from cold start; hydraulic press HYD-P01 MEDIUM in 81.1 s). A third run was started but its result was not captured, so it is not counted.
+* The public voice session now starts in `GEMINI_LIVE` mode (it was typed-only offline mode before credentials were fixed).
+* **Public overview test (TESTED_PUBLIC):** typed "show me all fault reports so far" to the public gateway; Gemini Live chose `show_overview`, and the answer "There are 3 fault reports so far: 3 unresolved and 0 resolved. Most unresolved: Hydraulic Press Station with 2." matched `GET /api/fault-reports/summary` on the same server (total 3, unresolved 3, top asset HYD-P01 with 2). This was typed text, not audio.
+* The agent workflow itself is slow (about 40–90 s per fault). The read-only path avoids it (tool time 28–81 ms locally).
+
+### 22.4 Gemini key finding
+The `GEMINI_API_KEY` in this project is a Vertex AI express-mode key tied to a service account. It works only through the Vertex route (`genai.Client(vertexai=True, api_key=…)`, model `gemini-3.8-flash`) after the service account was granted `roles/aiplatform.user`. The plain Gemini Developer API rejects it (403). Hybrid retrieval embeddings with this key have not been re-tested.
+
+### 22.5 Earlier work in this long session (all uncommitted before the user's push)
+* **3-D camera fixes:** ALL floor selection while exploring returns to overview; First Floor Explore now stands at eye height on that floor and cannot leave the floor band (`exploreFloorPose`, `floorBand` in `scene/utils/floors.ts`, `CameraRig.tsx`), with unit tests.
+* **Responsive top bar and account menu:** no overlap at narrow widths; account switcher between the five demo roles; sign-out; reset demo scenario (supervisor and above).
+* **Branding:** FactoryVerse by Team VOXELNEX across the site, layout seed, README and API title.
+* **Interface languages:** English, Hindi, Kannada, Tamil, Telugu, Marathi (section 20). Unreviewed by native speakers; voice language remains English-India, Kannada-English, Hindi-English (the last two "validation pending").
+* **Dev quality:** Vite WebSocket proxy no longer prints noise on tab close.
+* **Documentation:** sections 18–22 of this file, `RELEASE_VERIFICATION_MATRIX.md`, `VOICE_TEST_REPORT.md`, the API contract section.
+
+### 22.6 Test counts (this machine)
+Frontend 206 passed (`tsc` clean); services 126 passed; backend summary tests 3 passed; earlier full backend run 183 passed. Browser run of the overview flow against the local stack succeeded (page navigation, card, follow-up). Public Render health, Vercel front end (200) and authenticated list/summary endpoints returned 200.
+
+### 22.7 Still NOT verified (do not credit)
+* **Real microphone input**, local or on Render: audio capture, speech recognition quality, push-to-talk versus continuous, noise.
+* **Spoken language accuracy** in Hindi, Kannada and code-mixed speech; the overview keyword lists have few test cases; no native-speaker review of any language.
+* **Latency percentiles** for voice turns; only single runs exist (agent workflow 81–91 s, overview tool tens of milliseconds locally).
+* **Hybrid RAG** (semantic plus keyword) with the new key; the app reports `KEYWORD_ONLY` honestly.
+* **Inventory overview** and analytics overview voice commands (not built); work-order and approval overviews are counted from the work-order list and only unit-tested through the fake backend.
+* **Overview card with real local data** was seen only with empty data locally; the public check above used real data.
+* **Accessibility** (screen reader, automated audit), **phone layouts**, **frame rate** after multi-floor work, **Docker**, per-language visual check of the interface.
+* **Security hardening** beyond existing role tests: one-time cleanup of the invoker service-account key is still the owner's to do.
+
+### 22.8 Evaluator prompts worth asking
+Is the "unresolved" definition sensible (reports linked to a cancelled work order return to unresolved)? Is the 40–90 s agent workflow acceptable for a spoken fault report, and is the read-only fast path enough to demo voice-first behaviour? Is the allow-list in `commandRegistry.ts` strict enough? Are the unverified items above the right priorities before a demo?

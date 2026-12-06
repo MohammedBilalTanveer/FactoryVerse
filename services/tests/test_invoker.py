@@ -124,3 +124,40 @@ async def test_agent_backend_exception_is_reported_not_hidden() -> None:
     r = await inv.run(WorkflowRequest(request_text="x"), user_id=WORKER_ID)
     assert r.stage == "FAILED_RETRYABLE" and r.agent_backend == "AGENT_RUNTIME"
     assert "PERMISSION_DENIED" in r.error["message"]
+
+
+@pytest.mark.mocked_ai
+async def test_fast_proposals_use_rules_and_skip_cloud_agent_when_machine_resolves(backend) -> None:
+    calls: list[str] = []
+
+    async def fake_remote(request, user_id):  # must never be reached
+        calls.append("remote")
+        if False:
+            yield {}
+
+    inv = AgentInvoker(
+        make_settings(agent_backend_mode="auto", agent_runtime_resource_name=RES, voice_fast_proposals=True),
+        transport=backend.transport(), remote_event_source=fake_remote,
+    )
+    res = await inv.run(WorkflowRequest(request_text="CNC Milling Centre A is vibrating badly", session_id="s1", correlation_id="c1"), user_id=WORKER_ID)
+    assert calls == []
+    assert res.agent_backend == "OFFLINE_RULES"  # reported honestly: the rules produced it, not the cloud agent
+    assert res.stage == "AWAITING_WORKER_CONFIRMATION"
+    assert any(w["status"] == "AWAITING_WORKER_CONFIRMATION" for w in backend.work_orders.values())
+
+
+@pytest.mark.mocked_ai
+async def test_fast_proposals_fall_back_to_cloud_agent_when_machine_unclear(backend) -> None:
+    calls: list[str] = []
+
+    async def fake_remote(request, user_id):
+        calls.append("remote")
+        yield {"invocation_id": "i", "content": {"role": "model", "parts": [{"text": '{"stage":"NEEDS_CLARIFICATION","readbackText":"Which machine?"}'}]}}
+
+    inv = AgentInvoker(
+        make_settings(agent_backend_mode="auto", agent_runtime_resource_name=RES, voice_fast_proposals=True),
+        transport=backend.transport(), remote_event_source=fake_remote,
+    )
+    await inv.run(WorkflowRequest(request_text="something is making noise somewhere", session_id="s1", correlation_id="c1"), user_id=WORKER_ID)
+    assert calls == ["remote"]
+    assert not backend.work_orders  # the rules wrote nothing before handing over

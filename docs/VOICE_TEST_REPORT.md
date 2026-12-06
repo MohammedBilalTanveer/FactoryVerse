@@ -18,3 +18,20 @@
 | Native-speaker review | Hindi and Kannada UI strings and spoken replies |
 
 Kannada and Hindi stay marked "validation pending" in the language menu until the table above has real results.
+
+---
+
+## Update 2026-12-06 (later): BROWSER_AUDIO run with real Chrome
+
+**Evidence category: `BROWSER_AUDIO` — not `MIC_LIVE`.** Real Chrome (not the in-app pane), real `getUserMedia` capture, real AudioWorklet encoding, real WebSocket to the local gateway, real Gemini Live session (model `gemini-3.8-live`). The only synthetic part is the microphone: Chrome's fake capture device (`--use-fake-device-for-media-stream --use-file-for-fake-audio-capture`) played a WAV generated with a Windows text-to-speech voice (US English). No human voice, no room acoustics, no microphone hardware were involved.
+
+| Case | Spoken (TTS) | Outcome |
+|---|---|---|
+| Push-to-talk, overview | "Show me all fault reports so far" | 251 audio frames (160 KB) sent; Live transcribed it (the looping fake device repeated the sentence twice); `show_overview` tool call; `ui.navigate_page` to `/maintenance?tab=fault-reports`; summary card shown; model audio reply 233 KB received (32 frames); state returned to `listening` |
+| Push-to-talk, fault report | "The CNC milling centre A is vibrating badly and making a grinding noise" | 233 frames (148 KB) sent; transcript "CNC milling center A is vibrating badly and making a grinding noise." ; `run_factory_workflow` → asset resolved CNC-A01 → telemetry, history, SOP, parts → fault report FR-000001 → proposal MR-000001 awaiting confirmation; camera navigated to the machine; spoken read-back 876 KB of model audio |
+
+What this proves: the browser audio path (capture, encoding, stream end on release, upload), Live transcription of clear English speech, tool selection from speech, the read-only and the action paths, UI navigation, and audio playback frames arriving. Local backend ran with offline-rules agent mode, so the proposal came from the offline orchestrator, not the cloud Agent Runtime.
+
+What it does NOT prove: a human voice, accents, noise, microphone hardware, Hindi or Kannada speech (no installed TTS voice for those, so none was tested), continuous mode, interruption (barge-in), reconnect, whether the audio is actually audible (frames were received; speaker output was not heard), or the Render deployment.
+
+Reproduce: `node mic_test.cjs fault|overview` from the session scratch folder (needs system Chrome, the local stack on 5180/8130, and the two WAV files); see the commands in this report's source session. Still `NOT_VERIFIED` for `MIC_LIVE`: every physical-microphone row above.

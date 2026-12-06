@@ -242,10 +242,10 @@ FORBIDDEN = ("confirm", "approve", "reject", "commit", "publish", "rollback", "c
 
 
 @pytest.mark.unit
-def test_agent_tool_set_is_exactly_the_twelve_read_and_propose_tools() -> None:
+def test_agent_tool_set_is_exactly_the_thirteen_read_and_propose_tools() -> None:
     names = [f.__name__ for f in agent_tools.ADK_TOOL_FUNCTIONS]
-    assert len(names) == 12
-    assert set(names) == {"find_asset", "get_asset_details", "get_asset_location", "get_factory_zone", "get_machine_telemetry",
+    assert len(names) == 13
+    assert set(names) == {"gather_evidence", "find_asset", "get_asset_details", "get_asset_location", "get_factory_zone", "get_machine_telemetry",
                           "get_maintenance_history", "get_open_work_orders", "search_maintenance_sop", "check_spare_parts",
                           "report_fault", "create_maintenance_proposal", "get_work_order_status"}
     assert not [n for n in names if any(w in n for w in FORBIDDEN)]

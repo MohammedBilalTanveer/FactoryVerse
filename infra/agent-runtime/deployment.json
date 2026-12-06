@@ -1,6 +1,6 @@
 {
   "resourceName": "projects/937294182605/locations/asia-south1/reasoningEngines/5203882981147541504",
-  "action": "created",
+  "action": "updated",
   "project": "factoryverse",
   "runtimeLocation": "asia-south1",
   "modelLocation": "global",
@@ -9,8 +9,8 @@
   "serviceAccount": "factoryverse-agent-runtime@factoryverse.iam.gserviceaccount.com",
   "tokenSecret": "factoryverse-service-api-token",
   "apiBaseUrl": "https://factoryverse.onrender.com",
-  "toolCount": 12,
-  "deployedAt": "2026-12-05T22:12:27+00:00",
+  "toolCount": 13,
+  "deployedAt": "2026-12-06T13:03:27+00:00",
   "sdkVersions": {
     "google-cloud-aiplatform": "2.11.0",
     "google-adk": "2.16.0",

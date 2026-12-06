@@ -92,7 +92,7 @@ export function FactoryWorld(props: FactoryWorldProps & FactoryWorldExtras) {
   const [adaptive, setAdaptive] = useState<RenderQuality>(quality);
   useEffect(() => setAdaptive(quality), [quality]);
   const level = minQ(quality, adaptive);
-  const [dpr, setDpr] = useState(1.25);
+  const [dpr, setDpr] = useState(1);
   const [hovered, setHovered] = useState<string | null>(null);
   const [pulseUntil, setPulseUntil] = useState<{ id: string | null; t: number }>({ id: null, t: 0 });
   const objects = useRef(new Map<string, THREE.Object3D>());
@@ -190,8 +190,8 @@ export function FactoryWorld(props: FactoryWorldProps & FactoryWorldExtras) {
             setDpr((d) => Math.max(0.75, d - 0.25));
             setAdaptive((q) => (q === 'high' ? 'medium' : 'low'));
           }}
-          onIncline={() => setDpr((d) => Math.min(1.5, d + 0.25))}
-          flipflops={3}
+          onIncline={() => setDpr((d) => Math.min(1.25, d + 0.25))}
+          flipflops={3} ms={150} iterations={6}
         />
         <fog attach="fog" args={[HORIZON_COLOR, 210, 580]} />
         <SkyDome />

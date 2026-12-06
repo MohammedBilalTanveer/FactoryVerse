@@ -118,9 +118,10 @@ often mixed and romanised. Reply in the worker's language mix, in short spoken s
 
 Tools:
 - Any machine problem report → call run_factory_workflow with the worker's words. Then read back the
-  returned readbackText faithfully (machine name and tag, issue, suspected cause, action, SOP code +
-  version + section, parts, priority, whether supervisor approval is needed) and ask the worker to
-  confirm. If it returns NEEDS_CLARIFICATION, ask the question it gives.
+  returned readbackText (machine name and tag, issue, priority, suggested action, whether supervisor
+  approval is needed) and ask the worker to confirm. KEEP THE SPOKEN READ-BACK SHORT: at most three
+  short sentences. The full details (SOP code, parts, cause) are already shown on screen; only mention
+  them if the worker asks. If it returns NEEDS_CLARIFICATION, ask the question it gives.
 - "Take me to / where is X" → navigate_to_asset.
 - "Show all fault reports / only the unresolved ones / how many work orders / pending approvals" → show_overview (read-only; say the returned sentence, do not invent numbers).
 - Worker clearly says yes/confirm/submit after the read-back → confirm_work_order. Never call it on
@@ -139,9 +140,35 @@ FactoryVerse backend, not from the worker: relay their outcome briefly. Messages
 """
 
 
+LANGUAGE_DIRECTIVES = {
+    "auto": (
+        "LANGUAGE: always answer in the language the worker used in their latest sentence. If they speak Hindi, "
+        "answer in Hindi; Kannada, answer in Kannada; English, answer in English; mixed, answer in the same mix. "
+        "Tool results arrive in English: translate them into the worker's language when you speak, but keep machine "
+        "names, tags, SOP codes, request numbers and digits exactly as returned. Never switch to English unless the worker did."
+    ),
+    "en-IN": "LANGUAGE: answer in clear Indian English.",
+    "hi-IN": (
+        "LANGUAGE: the worker speaks Hindi (possibly mixed with English). ALWAYS answer in Hindi, in simple spoken Hindi "
+        "with common English technical words allowed. Translate tool results into Hindi when speaking, but keep machine "
+        "names, tags, SOP codes, request numbers and digits exactly as returned."
+    ),
+    "kn-IN": (
+        "LANGUAGE: the worker speaks Kannada (possibly mixed with English). ALWAYS answer in Kannada, in simple spoken "
+        "Kannada with common English technical words allowed. Translate tool results into Kannada when speaking, but keep "
+        "machine names, tags, SOP codes, request numbers and digits exactly as returned."
+    ),
+}
+
+
+def language_directive(language: str) -> str:
+    return LANGUAGE_DIRECTIVES.get(language, LANGUAGE_DIRECTIVES["auto"])
+
+
 def build_live_config(
     *,
     voice_name: str = "",
+    language: str = "auto",
     resumption_handle: Optional[str] = None,
     system_instruction: str = LIVE_SYSTEM_INSTRUCTION,
 ) -> types.LiveConnectConfig:
@@ -153,7 +180,7 @@ def build_live_config(
     return types.LiveConnectConfig(
         response_modalities=[types.Modality.AUDIO],
         speech_config=speech,
-        system_instruction=system_instruction,
+        system_instruction=system_instruction + chr(10) + language_directive(language),
         tools=[types.Tool(function_declarations=LIVE_TOOL_DECLARATIONS)],
         input_audio_transcription=types.AudioTranscriptionConfig(),
         output_audio_transcription=types.AudioTranscriptionConfig(),
@@ -181,6 +208,7 @@ class GeminiLiveBridge:
         on_message: MessageCb,
         on_status: StatusCb,
         voice_name: str = "",
+        language: str = "auto",
         max_reconnects: int = 3,
         connect_timeout: float = 20.0,
     ) -> None:
@@ -189,6 +217,7 @@ class GeminiLiveBridge:
         self._on_message = on_message
         self._on_status = on_status
         self._voice = voice_name
+        self._language = language
         self._max_reconnects = max_reconnects
         self._connect_timeout = connect_timeout
         self._session: Any = None
@@ -214,7 +243,7 @@ class GeminiLiveBridge:
         while not self._closing:
             go_away = False
             try:
-                config = build_live_config(voice_name=self._voice, resumption_handle=self._handle)
+                config = build_live_config(voice_name=self._voice, language=self._language, resumption_handle=self._handle)
                 async with self._client.aio.live.connect(model=self.model, config=config) as session:
                     self._session = session
                     self.session_id = getattr(session, "session_id", None)

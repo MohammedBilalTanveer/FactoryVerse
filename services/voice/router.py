@@ -80,6 +80,7 @@ def _live_factory(settings: ServiceSettings) -> Optional[Callable[[VoiceGateway]
             on_message=gw.on_live_message,
             on_status=gw.on_live_status,
             voice_name=settings.gemini_live_voice,
+            language=gw.language,
             max_reconnects=settings.voice_live_max_reconnects,
             connect_timeout=settings.voice_live_connect_timeout_seconds,
         )

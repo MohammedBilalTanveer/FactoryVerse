@@ -1,14 +1,15 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useFactoryEvents } from '@/hooks/useFactoryEvents';
 import { Toaster } from '@/components/ui/Toaster';
 import { FactoryWorldPage } from '@/features/dashboard/FactoryWorldPage';
-import { AnalyticsPage } from '@/features/dashboard/AnalyticsPage';
-import { MaintenancePage } from '@/features/maintenance/MaintenancePage';
-import { ApprovalsPage } from '@/features/supervisor/ApprovalsPage';
-import { InventoryPage } from '@/features/inventory/InventoryPage';
-import { ConfigurationPage } from '@/features/factory-config';
-import { KnowledgePage } from '@/features/knowledge';
+// Secondary pages load on demand so the first screen downloads less JavaScript.
+const AnalyticsPage = lazy(() => import('@/features/dashboard/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
+const MaintenancePage = lazy(() => import('@/features/maintenance/MaintenancePage').then((m) => ({ default: m.MaintenancePage })));
+const ApprovalsPage = lazy(() => import('@/features/supervisor/ApprovalsPage').then((m) => ({ default: m.ApprovalsPage })));
+const InventoryPage = lazy(() => import('@/features/inventory/InventoryPage').then((m) => ({ default: m.InventoryPage })));
+const ConfigurationPage = lazy(() => import('@/features/factory-config').then((m) => ({ default: m.ConfigurationPage })));
+const KnowledgePage = lazy(() => import('@/features/knowledge').then((m) => ({ default: m.KnowledgePage })));
 import { VoiceProvider } from '@/features/voice-ui/VoiceProvider';
 import { VoiceDock } from '@/features/voice-ui/VoiceDock';
 import { AssistantSummaryCard } from '@/features/voice-ui/AssistantSummaryCard';
@@ -66,6 +67,7 @@ export function AppShell() {
         </a>
         <TopBar />
         <main id="main" className="relative min-h-0 flex-1">
+          <Suspense fallback={<div className="p-6 text-[13px] text-graphite-400" role="status">Loading…</div>}>
           <Routes>
             <Route path="/" element={<FactoryWorldPage />} />
             <Route path="/assets/:assetId" element={<FactoryWorldPage />} />
@@ -77,6 +79,7 @@ export function AppShell() {
             <Route path="/configuration" element={<ConfigurationPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </main>
         <VoiceDock />
         <AssistantSummaryCard />

@@ -304,6 +304,17 @@ class AgentInvoker:
         backend = self.selection.backend
         t0 = time.perf_counter()
         try:
+            if backend != "OFFLINE_RULES" and getattr(self.settings, "voice_fast_proposals", False):
+                # Fast path: rules first. It only writes after the machine is resolved, so falling back to the
+                # cloud agent on NEEDS_CLARIFICATION cannot create a duplicate report.
+                async with self._client(user_id, request.session_id, request.correlation_id) as c:
+                    fast = await asyncio.wait_for(
+                        run_offline_workflow(c, request, obs), timeout=self.settings.voice_agent_timeout_seconds
+                    )
+                if fast.stage != "NEEDS_CLARIFICATION":
+                    fast.agent_backend = "OFFLINE_RULES"
+                    fast.duration_ms = round((time.perf_counter() - t0) * 1000, 1)
+                    return fast
             if backend == "OFFLINE_RULES":
                 async with self._client(user_id, request.session_id, request.correlation_id) as c:
                     result = await asyncio.wait_for(

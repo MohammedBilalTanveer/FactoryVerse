@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAssetDetail, useAssetTelemetry, useMaintenanceHistory, useWorkOrders } from '@/hooks/queries';
 import { useGuidedNavigation } from '@/hooks/useGuidedNavigation';
@@ -13,7 +13,8 @@ import { Button, Chip, ErrorState, SectionTitle, SimulatedBadge, Skeleton, Skele
 import { IconChevronRight, IconDoc, IconEye, IconNavigate, IconWrench } from '@/components/ui/icons';
 import { ReportFaultDialog } from '@/features/maintenance/ReportFaultDialog';
 import { SopViewer, type SopTarget } from './SopViewer';
-import { TelemetryTiles } from './TelemetryTiles';
+// charts (recharts) load only when an asset drawer is opened
+const TelemetryTiles = lazy(() => import('./TelemetryTiles').then((m) => ({ default: m.TelemetryTiles })));
 
 export function AssetDrawer({ assetId }: { assetId: string }) {
   const detail = useAssetDetail(assetId);
@@ -107,7 +108,7 @@ export function AssetDrawer({ assetId }: { assetId: string }) {
         </SectionTitle>
         <div className="mt-1.5">
           {telemetry.isError && <ErrorState compact error={telemetry.error} onRetry={() => void telemetry.refetch()} className="mb-1.5" />}
-          {telemetry.isPending && !metrics.length ? <SkeletonRows rows={2} /> : <TelemetryTiles metrics={metrics} series={telemetry.data?.series ?? []} />}
+          {telemetry.isPending && !metrics.length ? <SkeletonRows rows={2} /> : <Suspense fallback={<SkeletonRows rows={2} />}><TelemetryTiles metrics={metrics} series={telemetry.data?.series ?? []} /></Suspense>}
           {telemetry.data?.scenario && <p className="mt-1 text-[11px] text-graphite-400">Simulator scenario: {telemetry.data.scenario}</p>}
         </div>
       </section>

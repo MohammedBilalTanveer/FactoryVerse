@@ -102,7 +102,7 @@ def test_adk_root_agent_constructs_without_credentials() -> None:
     assert names == {
         "find_asset", "get_asset_details", "get_asset_location", "get_factory_zone", "get_machine_telemetry",
         "get_maintenance_history", "get_open_work_orders", "search_maintenance_sop", "check_spare_parts",
-        "report_fault", "create_maintenance_proposal", "get_work_order_status",
+        "gather_evidence", "report_fault", "create_maintenance_proposal", "get_work_order_status",
     }
     # confirmation / approval are deliberately NOT agent tools
     assert not names & {"confirm_work_order", "approve_work_order", "cancel_work_order"}

@@ -15,6 +15,7 @@ import os
 
 from google.adk.agents import Agent
 from google.adk.tools import FunctionTool
+from google.genai import types
 
 from .schemas import AgentFinalOutput
 from .tools import ADK_TOOL_FUNCTIONS
@@ -34,8 +35,9 @@ Procedure (call the tools; never skip resolution):
 2. Classify the fault as one of VIBRATION, OVERHEATING, NOISE, PRESSURE, STOPPAGE, LEAK, ELECTRICAL,
    QUALITY_DEFECT, OTHER (understand e.g. kampana/hilta = vibration, bisi/garam = heat,
    shabda/awaaz = noise, daba/dabav = pressure, nintide/ruk gaya = stopped, sorike/leak ho raha = leak).
-3. Gather evidence: get_machine_telemetry (window 24h), get_maintenance_history (limit 10),
-   search_maintenance_sop (asset_id + fault_category), check_spare_parts.
+3. Gather evidence with ONE call to gather_evidence (asset_id, fault_category, symptom): it returns
+   telemetry, history, SOP search results and spare parts together. Do not call the four underlying
+   tools separately unless gather_evidence reports an error for a part.
 4. Call report_fault, then create_maintenance_proposal with: diagnosis_note starting with "Suspected"
    (say "suspected", never "confirmed"), a concrete proposed_action, action_type, sop_references copied
    exactly from search results, and required_parts only from check_spare_parts results that are in
@@ -100,6 +102,8 @@ def build_agent(model: str | None = None, location: str | None = None) -> Agent:
         tools=[FunctionTool(fn) for fn in ADK_TOOL_FUNCTIONS],
         output_schema=AgentFinalOutput,
         output_key="factory_workflow_result",
+        # short deterministic tool-driven task: low reasoning effort cuts latency per model turn
+        generate_content_config=types.GenerateContentConfig(thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW)),
     )
 
 

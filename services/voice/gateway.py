@@ -175,6 +175,9 @@ class VoiceGateway:
         self._last_query: Optional[dict[str, Any]] = None  # last read-only overview {topic, unresolved}
         self._audio_rejected_notice = False
         self._last_audio_at: Optional[int] = None
+        self._audio_pending = False  # audio sent since the last stream end / completed turn
+        self._state_name = "idle"
+        self._watchdog: Optional[asyncio.Task] = None
         self._last_fragment_at: float = 0.0
         self._last_fragment_ms: Optional[int] = None
         self._commit_turns: dict[str, Turn] = {}  # work order id → turn whose t6_commit is pending
@@ -210,8 +213,29 @@ class VoiceGateway:
             except Exception:  # noqa: BLE001
                 self.closed = True
 
+    PROCESSING_TIMEOUT_S = 25.0
+
     async def set_state(self, state: str) -> None:
+        self._state_name = state
+        if self._watchdog is not None and not self._watchdog.done():
+            self._watchdog.cancel()
+        self._watchdog = None
+        if state == "processing":
+            self._watchdog = asyncio.create_task(self._processing_watchdog())
         await self.send({"type": "state", "state": state})
+
+    async def _processing_watchdog(self) -> None:
+        """Never leave the client in 'thinking' forever: if nothing happens for a while, say so and recover."""
+        try:
+            await asyncio.sleep(self.PROCESSING_TIMEOUT_S)
+        except asyncio.CancelledError:
+            return
+        if self.closed or self._state_name != "processing" or self._live_tasks or self._offline_lock.locked():
+            return
+        self._audio_pending = False
+        await self.send_error("NO_RESPONSE", "The assistant did not answer. Please try again.", True)
+        self._state_name = "awaiting_confirmation" if self.proposal else ("listening" if self.mode == "GEMINI_LIVE" else "idle")
+        await self.send({"type": "state", "state": self._state_name})
 
     async def send_error(self, code: str, message: str, retryable: bool) -> None:
         await self.send({"type": "error", "code": code, "message": message, "retryable": retryable})
@@ -415,6 +439,8 @@ class VoiceGateway:
         if self.events is not None:
             await self.events.close()
             self.events = None
+        if self._watchdog is not None:
+            self._watchdog.cancel()
         for t in list(self._bg):
             t.cancel()
         try:
@@ -449,6 +475,9 @@ class VoiceGateway:
         elif typ == "audio.stream_end":
             self._audio_rejected_notice = False
             if self.mode == "GEMINI_LIVE" and self.live is not None:
+                if not self._audio_pending:
+                    return  # nothing was spoken since the last turn: do not enter 'processing' for no reason
+                self._audio_pending = False
                 turn = self.ensure_user_turn("voice")
                 self.mark("t0_endOfSpeech", turn)
                 await self.live.send_audio_stream_end()
@@ -484,6 +513,7 @@ class VoiceGateway:
             return
         self.metrics["audioBytesIn"] += len(data)
         self._last_audio_at = now_ms()
+        self._audio_pending = True
         sent = await self.live.send_audio(data)
         if not sent and not self._audio_rejected_notice:
             self._audio_rejected_notice = True
@@ -593,6 +623,7 @@ class VoiceGateway:
                         await self.send({"type": "transcript", "role": "assistant", "text": t.assistant_text, "final": True, "turnId": t.id})
                     t.completed = True
                     await self.emit_latency(t)
+                self._audio_pending = False
                 await self.set_state("awaiting_confirmation" if self.proposal else "listening")
 
         tc = getattr(msg, "tool_call", None)
