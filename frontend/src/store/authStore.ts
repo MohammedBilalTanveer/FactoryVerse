@@ -14,6 +14,29 @@ function readUser(): User | null {
   }
 }
 
+/** False only when the JWT's `exp` has clearly passed (opaque or undecodable tokens count as maybe-valid). */
+function tokenMaybeValid(token: string): boolean {
+  try {
+    const part = token.split('.')[1];
+    if (!part) return true;
+    const json = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) as { exp?: unknown };
+    return typeof json.exp !== 'number' || json.exp * 1000 > Date.now();
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Boot status. A returning user with an unexpired token and a cached profile gets the app shell at once
+ * (optimistic): /api/auth/me still runs in the background, and a 401 signs them out. This takes a full
+ * backend round trip off the path to the 3-D view.
+ */
+function initialStatus(): AuthState['status'] {
+  const token = getStoredToken();
+  if (!token) return 'anonymous';
+  return readUser() && tokenMaybeValid(token) ? 'authenticated' : 'checking';
+}
+
 interface AuthState {
   token: string | null;
   user: User | null;
@@ -32,7 +55,7 @@ interface AuthState {
 export const useAuthStore = create<AuthState>()((set, get) => ({
   token: getStoredToken(),
   user: readUser(),
-  status: getStoredToken() ? 'checking' : 'anonymous',
+  status: initialStatus(),
   signingInAs: null,
 
   setSession: (token, user) => {

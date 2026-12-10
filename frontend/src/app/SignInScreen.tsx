@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDemoUsers, useHealth } from '@/hooks/queries';
 import { useAuthStore } from '@/store/authStore';
 import { Button, ErrorState, SkeletonRows, focusRing } from '@/components/ui/primitives';
@@ -7,6 +7,7 @@ import { IconChevronRight, IconFactory, IconSpinner, IconUser } from '@/componen
 import { useT, LanguageSwitcher } from '@/i18n';
 import type { Role } from '@/types/contracts';
 import { clsx } from 'clsx';
+import { preloadFactoryWorld } from '@/features/dashboard/loadFactoryWorld';
 
 const ROLE_BLURB: Record<Role, string> = {
   PLANT_ADMIN: 'Configures buildings, floors, rooms and machines; publishes factory layouts.',
@@ -26,6 +27,16 @@ export function SignInScreen() {
   const signingInAs = useAuthStore((s) => s.signingInAs);
   const qc = useQueryClient();
   const [error, setError] = useState<unknown>(null);
+  // Most visitors pick a role next: fetch the 3-D world chunk while they read this screen.
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(preloadFactoryWorld, { timeout: 2000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(preloadFactoryWorld, 1000);
+    return () => window.clearTimeout(id);
+  }, []);
 
   const signIn = async (username: string) => {
     setError(null);

@@ -148,7 +148,7 @@ const hashPx = (x: number, y: number, seed: number) => {
 /** Power-floated / sealed concrete with stains, aggregate speckle and saw-cut joints every `tile` m. */
 export function concreteMaps(tile = 6): SurfaceMaps {
   return cached(`concrete:${tile}`, () => {
-    const size = 512;
+    const size = 256; // placeholder: replaced by the Poly Haven map (materials/pbr.ts) once loaded
     const jointPx = 1.2 / size;
     return build(
       (u, v, px, py, o) => {
@@ -242,7 +242,7 @@ export function asphaltMaps(tile = 8): SurfaceMaps {
         o[3] = 0.9 - patch * 0.12 + wheel * 0.05 - crack * 0.05;
         o[4] = agg * 0.5 + mot * 0.4 - crack * 1.2;
       },
-      { size: 512, tile, normalStrength: 2.0, anisotropy: 16 },
+      { size: 256, tile, normalStrength: 2.0, anisotropy: 16 }, // placeholder until the Poly Haven map loads (materials/pbr.ts)
     ),
   );
 }
@@ -269,7 +269,7 @@ export function groundMaps(tile = 20): SurfaceMaps {
         o[3] = 0.96;
         o[4] = b * 0.8 + (s > 0.8 ? 0.2 : 0);
       },
-      { size: 512, tile, normalStrength: 2.0, anisotropy: 16 },
+      { size: 256, tile, normalStrength: 2.0, anisotropy: 16 }, // placeholder until the Poly Haven map loads (materials/pbr.ts)
     ),
   );
 }

@@ -70,6 +70,8 @@ class Settings(BaseSettings):
     ws_allow_query_token: bool | None = None   # legacy ?token=<JWT>; None = on in local envs, off otherwise
     ws_ticket_ttl_seconds: int = 60
     metrics_enabled: bool = True
+    # In-process cache for the factory layout and asset list (app/db/read_cache.py); 0 disables it.
+    read_cache_ttl_seconds: float = 120
 
     @field_validator("*", mode="before")
     @classmethod

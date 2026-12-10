@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.errors import not_found
 from app.core.permissions import require_permission
 from app.core.security import Principal, get_principal
+from app.db import read_cache
 from app.db.session import get_db
 from app.models import Zone
 from app.services import navigation
@@ -31,13 +32,24 @@ def _zones(db: Session, order: list[str] | None = None) -> list[dict]:
 @router.get("/factory/layout")
 def layout(response: Response, db: Session = Depends(get_db)):
     """LayoutDocument v2 built only from the live tables (current published revision)."""
-    doc = layout_read.live_document(db)
+    doc = layout_payload(db)
     if doc is None:
         raise not_found("NOT_FOUND", "No factory layout has been configured.")
-    doc["zones"] = _zones(db, [z["id"] for z in doc["zones"]])
     if doc["revision"]:
         response.headers["ETag"] = f'"r{doc["revision"]["number"]}"'
     return doc
+
+
+def layout_payload(db: Session) -> dict | None:
+    """The client layout document (role-independent), cached until the next write (app/db/read_cache.py)."""
+
+    def build() -> dict | None:
+        doc = layout_read.live_document(db)
+        if doc is not None:
+            doc["zones"] = _zones(db, [z["id"] for z in doc["zones"]])
+        return doc
+
+    return read_cache.get_or_compute("layout", build)
 
 
 @router.get("/factory/layout/versions")

@@ -58,6 +58,45 @@ function PerfReporter({ quality, onSample }: { quality: RenderQuality; onSample?
   return null;
 }
 
+/**
+ * Compiles every scene shader before the first frame. With KHR_parallel_shader_compile (Chrome/Edge) the driver
+ * compiles them off the main thread, so the page stays responsive; without it, the first render would block on
+ * each program in turn (~6 s on an Intel iGPU through ANGLE/D3D11). Mounted last, so its effect runs after the
+ * siblings have built their meshes, materials and environment.
+ */
+function ShaderWarmup({ onReady }: { onReady: () => void }) {
+  const { gl, scene, camera } = useThree();
+  const done = useRef(onReady);
+  done.current = onReady;
+  useEffect(() => {
+    let alive = true;
+    const finish = () => alive && done.current();
+    if (typeof (gl as Partial<THREE.WebGLRenderer>).compileAsync !== 'function') {
+      finish();
+      return () => {
+        alive = false;
+      };
+    }
+    // Two variants per material: straight to the canvas (low quality, no post-processing) and into a render
+    // target (the EffectComposer path), which three.js compiles separately (tone mapping / colour space differ).
+    // compileAsync builds its program list synchronously, so the bound target only has to be set around the call.
+    const offscreen = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+    const previous = gl.getRenderTarget();
+    const jobs: Promise<unknown>[] = [gl.compileAsync(scene, camera)];
+    gl.setRenderTarget(offscreen);
+    jobs.push(gl.compileAsync(scene, camera));
+    gl.setRenderTarget(previous);
+    void Promise.allSettled(jobs).then(() => {
+      offscreen.dispose();
+      finish();
+    });
+    return () => {
+      alive = false;
+    };
+  }, [gl, scene, camera]);
+  return null;
+}
+
 function Effects({ level, outlined }: { level: RenderQuality; outlined: THREE.Object3D[] }) {
   if (level === 'low') return null;
   return (
@@ -93,6 +132,9 @@ export function FactoryWorld(props: FactoryWorldProps & FactoryWorldExtras) {
   useEffect(() => setAdaptive(quality), [quality]);
   const level = minQ(quality, adaptive);
   const [dpr, setDpr] = useState(1);
+  // No frames until the shaders are compiled (see ShaderWarmup); the overlay below shows progress meanwhile.
+  const [shadersReady, setShadersReady] = useState(false);
+  const onShadersReady = useCallback(() => setShadersReady(true), []);
   const [hovered, setHovered] = useState<string | null>(null);
   const [pulseUntil, setPulseUntil] = useState<{ id: string | null; t: number }>({ id: null, t: 0 });
   const objects = useRef(new Map<string, THREE.Object3D>());
@@ -171,6 +213,7 @@ export function FactoryWorld(props: FactoryWorldProps & FactoryWorldExtras) {
     <div role="img" aria-label="3-D view of the factory. The Floors and rooms list and the asset directory give keyboard and screen reader access to the same floors, rooms and machines." style={{ position: 'relative', width: '100%', height: '100%' }}>
       <Canvas
         shadows="percentage"
+        frameloop={shadersReady ? 'always' : 'never'}
         dpr={level === 'low' ? Math.min(dpr, 1) : dpr}
         gl={{ antialias: true, powerPreference: 'high-performance', stencil: false }}
         camera={{ fov: 45, near: 0.2, far: 1500, position: layout.cameraPresets.overview.position }}
@@ -240,7 +283,13 @@ export function FactoryWorld(props: FactoryWorldProps & FactoryWorldExtras) {
         <LabelProjector quality={level} />
         <PerfReporter quality={level} onSample={props.onPerformanceSample} />
         <Effects level={level} outlined={outlined} />
+        {!shadersReady && <ShaderWarmup onReady={onShadersReady} />}
       </Canvas>
+      {!shadersReady && (
+        <div role="status" className="absolute inset-0 flex items-center justify-center bg-graphite-950/60 text-sm text-graphite-300">
+          Preparing 3D view…
+        </div>
+      )}
       <LabelLayerDom store={labels} />
     </div>
     </LabelProvider>

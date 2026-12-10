@@ -13,6 +13,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
+from app.db import read_cache
 
 _engine: Engine | None = None
 SessionLocal = sessionmaker(autoflush=False, expire_on_commit=False)
@@ -35,6 +36,7 @@ def configure_engine(url: str) -> Engine:
     global _engine
     if _engine is not None:
         _engine.dispose()
+    read_cache.bump()
     _engine = make_engine(url)
     SessionLocal.configure(bind=_engine)
     return _engine

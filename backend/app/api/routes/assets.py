@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import validation
 from app.core.security import get_principal
+from app.db import read_cache
 from app.db.session import get_db
 from app.models import Site
 from app.services import maintenance, navigation, telemetry
@@ -22,7 +23,14 @@ WINDOWS = {"1h": 1, "6h": 6, "24h": 24}
 def list_assets(query: str | None = None, zoneId: str | None = None, status: str | None = None,
                 floorId: str | None = None, spaceId: str | None = None, includeRetired: bool = False,
                 db: Session = Depends(get_db)):
+    if not (query or zoneId or status or floorId or spaceId or includeRetired):
+        return all_assets_payload(db)  # what every client loads on start-up: served from the read cache
     return ser.assets_dicts(db, filter_assets(db, query, zoneId, status, floorId, spaceId, includeRetired))
+
+
+def all_assets_payload(db: Session) -> list[dict]:
+    """GET /api/assets without filters (role-independent), cached until the next write (app/db/read_cache.py)."""
+    return read_cache.get_or_compute("assets", lambda: ser.assets_dicts(db, filter_assets(db, None, None, None)))
 
 
 @router.get("/assets/resolve")

@@ -10,9 +10,10 @@ import { FloorSelector } from '@/features/spatial/FloorSelector';
 import { SpatialAnnouncer, SpatialNavigator } from '@/features/spatial/SpatialNavigator';
 import { isMultiFloor } from '@/scene/utils/floors';
 import { buildSpatialIndex } from '@/store/spatial';
+import { loadFactoryWorld, preloadFactoryWorld } from './loadFactoryWorld';
 
-// three.js + postprocessing are heavy: load the 3D world in its own chunk.
-const FactoryWorld = lazy(() => import('@/scene/FactoryWorld').then((m) => ({ default: m.FactoryWorld })));
+// three.js + postprocessing are heavy: load the 3D world in its own chunk (prefetched on mount, see below).
+const FactoryWorld = lazy(() => loadFactoryWorld().then((m) => ({ default: m.FactoryWorld })));
 import { useAssets, useFactoryLayout } from '@/hooks/queries';
 import { useGuidedNavigation } from '@/hooks/useGuidedNavigation';
 import { useFactoryStore } from '@/store/factoryStore';
@@ -113,6 +114,8 @@ function RightDrawer() {
 }
 
 export function FactoryWorldPage() {
+  // Download the 3-D chunk while the layout and asset requests are in flight, not after they return.
+  useEffect(preloadFactoryWorld, []);
   const layout = useFactoryLayout();
   const assets = useAssets();
   const params = useParams<{ assetId?: string }>();

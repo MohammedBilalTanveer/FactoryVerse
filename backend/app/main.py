@@ -57,6 +57,21 @@ def _auto_seed() -> None:
         db.close()
 
 
+def _warm_read_cache() -> None:
+    """Fill the layout / asset-list cache so the first client after a (cold) start does not pay for it."""
+    from app.api.routes.assets import all_assets_payload
+    from app.api.routes.factory import layout_payload
+
+    db = new_session()
+    try:
+        layout_payload(db)
+        all_assets_payload(db)
+    except Exception:  # noqa: BLE001 - only an optimisation
+        log.warning("read cache warm-up failed", exc_info=True)
+    finally:
+        db.close()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     get_engine()
@@ -66,6 +81,8 @@ async def lifespan(app: FastAPI):
             await asyncio.to_thread(_auto_seed)
         except Exception:  # noqa: BLE001 - app still starts; /api/health reports db status
             log.exception("auto-seed failed")
+    if settings.read_cache_ttl_seconds > 0:
+        asyncio.get_running_loop().run_in_executor(None, _warm_read_cache)  # in the background, not awaited
     if settings.telemetry_simulator_enabled:
         simulator.start(settings.telemetry_interval_seconds)
     hook = getattr(app.state, "voice_on_startup", None)
