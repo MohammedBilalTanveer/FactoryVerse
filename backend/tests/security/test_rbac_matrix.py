@@ -59,6 +59,33 @@ def headers_for(role_tokens, tokens):
     return _h
 
 
+@pytest.fixture(autouse=True, scope="module")
+def _remove_probe_documents(database):
+    """The matrix really uploads a document when an allowed role calls POST /api/knowledge/documents; remove what it
+    created so later tests (test_platform.test_knowledge_documents counts documents) are not order-dependent."""
+    from sqlalchemy import text
+
+    from app.db.session import new_session
+
+    def _ids(db):
+        return {str(r[0]) for r in db.execute(text("SELECT id FROM maintenance_sops"))}
+
+    db = new_session()
+    try:
+        before = _ids(db)
+    finally:
+        db.close()
+    yield
+    db = new_session()
+    try:
+        for i in _ids(db) - before:
+            db.execute(text("DELETE FROM audit_logs WHERE entity_id = :i"), {"i": i})
+            db.execute(text("DELETE FROM maintenance_sops WHERE id = CAST(:i AS uuid)"), {"i": i})
+        db.commit()
+    finally:
+        db.close()
+
+
 # Some routes validate the body before their role check (finding SEC-08), so denial is probed with a well-formed body.
 BODIES = {"/reject": {"reason": "security probe"}, "/progress": {"status": "IN_PROGRESS"}}
 
