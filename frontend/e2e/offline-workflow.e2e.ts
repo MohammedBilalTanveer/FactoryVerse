@@ -37,12 +37,15 @@ test.describe('typed offline workflow', () => {
     // honest offline label, never "live": the top-bar chip exists (shown only on 2xl screens) and the dock says so
     await expect(page.getByText(/Agent: rules, no LLM/)).toBeAttached();
     await openDockAndWaitReady(page);
-    await expect(page.getByText(/offline rules, no LLM/).first()).toBeVisible();
+    await expect(page.getByText(/offline rules, no LLM/).first()).toBeVisible({ timeout: 45_000 }); // after session.ready
 
     // 1. typed fault report -> proposal
     await say(page, 'CNC Milling Centre A is vibrating, spindle noise during roughing');
     await expect(page.getByText(/vibration reported/i).first()).toBeVisible({ timeout: 60_000 });
+    // tool calls are listed on the dock's "Agent activity" tab; then back to the conversation for typed input
+    await page.getByRole('tab', { name: /Agent activity/ }).click();
     await expect(page.getByText('agent.create_maintenance_proposal').first()).toBeVisible();
+    await page.getByRole('tab', { name: /Conversation/ }).click();
     const orders = await list(request, op);
     expect(orders).toHaveLength(1);
     expect(orders[0].status).toBe('AWAITING_WORKER_CONFIRMATION');
