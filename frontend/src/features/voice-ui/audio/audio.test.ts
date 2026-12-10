@@ -1,7 +1,6 @@
-/** UNIT tests for the browser audio helpers (resampler, PCM16, framing, playback scheduling). */
+/** UNIT tests for the browser audio helpers (resampler, PCM16, framing, backoff; playback: audio.playback.test.ts). */
 import { describe, expect, it } from 'vitest';
 import { floatToPcm16, levelOf, pcm16ToBytes, pcm16ToFloat, PcmFramer } from './pcm';
-import { scheduleStart } from './playback';
 import { resample, StreamingResampler } from './resampler';
 import { backoffMs } from './useVoiceSession';
 
@@ -117,11 +116,7 @@ describe('pcm16', () => {
   });
 });
 
-describe('playback scheduling & reconnect backoff', () => {
-  it('buffers after underrun and plays contiguously otherwise', () => {
-    expect(scheduleStart(10, 0, 0.08)).toBeCloseTo(10.08);
-    expect(scheduleStart(10, 10.5, 0.08)).toBe(10.5);
-  });
+describe('reconnect backoff', () => {
   it('backs off exponentially with a cap', () => {
     expect([1, 2, 3, 4, 10].map(backoffMs)).toEqual([500, 1000, 2000, 4000, 10000]);
   });

@@ -2,11 +2,14 @@
  * Browser voice client for /ws/voice (API_CONTRACTS.md §6). Implements `VoiceSession` (types/voice.ts).
  *
  * - WebSocket `${VITE_WS_BASE_URL || same-origin}/ws/voice?token=…` (token: localStorage['fv.accessToken']),
- *   automatic reconnect with exponential backoff (not after an auth failure or an explicit end()).
+ *   run in a Web Worker (voice-socket.worker.ts) that sends assistant audio straight to the playback
+ *   worklet and flushes it on `interrupted`, so render-loop stalls cannot starve playback; automatic reconnect with exponential backoff (not after an auth failure or an explicit end()).
  * - Microphone: permission tracking, device enumeration/selection, AudioWorklet capture at the
  *   context's native rate, anti-aliased resampling to 16 kHz, PCM16 LE 20 ms frames, level meter,
  *   push-to-talk and continuous modes, mute.
- * - Playback: 24 kHz PCM16 with a jitter buffer, flushed immediately on `interrupted`.
+ * - Playback: 24 kHz PCM16 through an AudioWorklet jitter buffer (playback.ts), flushed immediately on
+ *   `interrupted`. Binary frames are handed to it before any other work so render-loop stalls only
+ *   eat into the pre-roll instead of the audio.
  * - State: transcript / tool activity / workflow / latency (incl. first audible playback) via a pure reducer.
  */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -15,6 +18,7 @@ import type { MicPermission, VoiceSession, VoiceSessionOptions } from '../../../
 import { MicCapture } from './capture';
 import { INPUT_SAMPLE_RATE } from './pcm';
 import { PcmPlayer } from './playback';
+import { isAudioReceived, openVoiceSocket, type VoiceSocketLike } from './voice-socket.worker';
 import { initialVoiceState, voiceReducer } from './voiceReducer';
 
 const TOKEN_KEY = 'fv.accessToken';
@@ -41,7 +45,7 @@ export function useVoiceSession(): VoiceSession {
 
   const stateRef = useRef(s);
   stateRef.current = s;
-  const wsRef = useRef<WebSocket | null>(null);
+  const wsRef = useRef<(VoiceSocketLike & { audioRouted: boolean }) | null>(null);
   const optsRef = useRef<VoiceSessionOptions | null>(null);
   const genRef = useRef(0);
   const endedRef = useRef(true);
@@ -83,12 +87,14 @@ export function useVoiceSession(): VoiceSession {
   }, []);
   const player = useCallback((): PcmPlayer => {
     if (!playerRef.current) {
-      const p = new PcmPlayer(80);
+      const p = new PcmPlayer({ prerollMs: 160, maxPrerollMs: 400 });
       p.onFirstPlayback = (at) => {
         const t = audioTurnRef.current;
         if (t.turnId) dispatch({ type: 'playback_delay', turnId: t.turnId, delayMs: Math.max(0, at - t.firstRecvAt) });
       };
       playerRef.current = p;
+      // Dev-only handle for checking playback health (underruns / gap ms) from the console.
+      if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __fvPlayback?: PcmPlayer }).__fvPlayback = p;
     }
     return playerRef.current;
   }, []);
@@ -185,8 +191,7 @@ export function useVoiceSession(): VoiceSession {
         return;
       }
       dispatch({ type: 'connection', connection: attemptRef.current ? 'reconnecting' : 'connecting' });
-      const ws = new WebSocket(voiceSocketUrl(token));
-      ws.binaryType = 'arraybuffer';
+      const ws = openVoiceSocket(voiceSocketUrl(token), player().createSourcePort());
       wsRef.current = ws;
 
       ws.onopen = () => {
@@ -206,13 +211,15 @@ export function useVoiceSession(): VoiceSession {
 
       ws.onmessage = (ev: MessageEvent) => {
         if (gen !== genRef.current) return;
-        if (ev.data instanceof ArrayBuffer) {
+        const routed = isAudioReceived(ev.data);
+        if (routed || ev.data instanceof ArrayBuffer) {
           const turnId = stateRef.current.currentTurnId;
           if (audioTurnRef.current.turnId !== turnId) {
-            audioTurnRef.current = { turnId, firstRecvAt: Date.now() };
+            audioTurnRef.current = { turnId, firstRecvAt: routed ? ev.data.at : Date.now() };
             player().armFirstPlayback();
           }
-          player().enqueue(ev.data);
+          // Routed audio is already in the worklet (sent by the socket worker); only the fallback enqueues.
+          if (!routed) player().enqueue(ev.data as ArrayBuffer);
           return;
         }
         let msg: VoiceServerMessage;
@@ -222,7 +229,9 @@ export function useVoiceSession(): VoiceSession {
           return;
         }
         if (msg.type === 'interrupted') {
-          player().flush();
+          // With routed audio the socket worker already flushed the worklet, in order with the audio
+          // stream; flushing again from here could drop the start of the next turn.
+          if (!ws.audioRouted) player().flush();
           audioTurnRef.current = { turnId: null, firstRecvAt: 0 };
         }
         dispatch({ type: 'server', msg, at: Date.now() });
