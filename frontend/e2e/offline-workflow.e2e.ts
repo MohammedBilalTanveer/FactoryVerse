@@ -6,7 +6,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { API, apiToken, resetDemo, signIn } from './helpers';
 
 async function openDockAndWaitReady(page: Page) {
-  const box = page.getByPlaceholder(/Type instead of speaking/);
+  const box = page.getByLabel('Type a message to the assistant');
   if (!(await box.isVisible().catch(() => false))) {
     await page.getByRole('button', { name: /Expand voice panel/ }).click();
   }
@@ -15,7 +15,7 @@ async function openDockAndWaitReady(page: Page) {
 }
 
 async function say(page: Page, text: string) {
-  await page.getByPlaceholder(/Type instead of speaking/).fill(text);
+  await page.getByLabel('Type a message to the assistant').fill(text);
   await page.getByRole('button', { name: 'Send typed message' }).click();
 }
 
@@ -34,8 +34,10 @@ test.describe('typed offline workflow', () => {
     const sup = await apiToken(request, 'supervisor.meera');
 
     await signIn(page, 'operator.ravi', '/maintenance');
-    await expect(page.getByText(/Agent: rules, no LLM/)).toBeVisible(); // honest offline label, never "live"
+    // honest offline label, never "live": the top-bar chip exists (shown only on 2xl screens) and the dock says so
+    await expect(page.getByText(/Agent: rules, no LLM/)).toBeAttached();
     await openDockAndWaitReady(page);
+    await expect(page.getByText(/offline rules, no LLM/).first()).toBeVisible();
 
     // 1. typed fault report -> proposal
     await say(page, 'CNC Milling Centre A is vibrating, spindle noise during roughing');

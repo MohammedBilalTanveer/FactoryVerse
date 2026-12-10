@@ -40,7 +40,10 @@ export default defineConfig({
       reuseExistingServer: true,
       timeout: 90_000,
       env: {
+        // Blank the Live model and force api_key auth too, so a developer's .env (Vertex / Gemini Live) cannot
+        // make the "offline" backend try to reach Gemini: local runs then match CI.
         AGENT_BACKEND_MODE: 'offline', GEMINI_API_KEY: '', GOOGLE_GENAI_USE_VERTEXAI: 'false', GEMINI_EMBEDDING_MODEL: '',
+        GEMINI_LIVE_MODEL: '', GEMINI_AUTH_MODE: 'api_key',
         TELEMETRY_SIMULATOR_ENABLED: 'false', APP_ENV: 'development', FACTORYVERSE_API_BASE_URL: api, CORS_ORIGINS: `http://localhost:${vitePort}`,
         ...(process.env.DATABASE_URL ? { DATABASE_URL: process.env.DATABASE_URL } : {}),
       } as Record<string, string>,

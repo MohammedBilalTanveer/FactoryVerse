@@ -26,14 +26,15 @@ function Avatar({ name, size = 'sm', active = false }: { name: string; size?: 's
   return (
     <span
       aria-hidden="true"
+      // Initials are drawn by CSS, not DOM text, so they never join a parent button's visible label
+      // (axe label-content-name-mismatch: the accessible name must contain the visible text).
+      data-initials={initials(name)}
       className={clsx(
-        'flex shrink-0 items-center justify-center rounded-full font-semibold',
+        'flex shrink-0 items-center justify-center rounded-full font-semibold before:content-[attr(data-initials)]',
         size === 'sm' ? 'h-6 w-6 text-[11px]' : 'h-7 w-7 text-[12px]',
         active ? 'bg-accent-500 text-graphite-950' : 'bg-graphite-700 text-graphite-100',
       )}
-    >
-      {initials(name)}
-    </span>
+    />
   );
 }
 
@@ -96,15 +97,19 @@ export function UserMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        aria-label={`${user.displayName}, ${t(`role.${user.role}`)}. ${t('account.button')}`}
         title={t('account.button')}
         className={clsx('flex h-9 items-center gap-2 rounded-lg border border-graphite-600 bg-graphite-850 py-1 pr-2 pl-1.5 hover:border-accent-500', focusRing)}
       >
         <Avatar name={user.displayName} active />
-        <span className="hidden flex-col items-start leading-tight md:flex">
+        {/* The accessible name comes from this visible text (screen-reader only below md), then the hint. */}
+        <span className="sr-only flex-col items-start leading-tight md:not-sr-only md:flex">
           <span className="text-[13px] font-medium whitespace-nowrap text-graphite-100">{user.displayName}</span>
-          <span className="text-[10px] font-semibold tracking-wider whitespace-nowrap text-accent-400 uppercase">{t(`role.${user.role}`)}</span>
+          <span className="text-[10px] font-semibold tracking-wider whitespace-nowrap text-accent-400 uppercase">
+            <span className="sr-only">, </span>
+            {t(`role.${user.role}`)}
+          </span>
         </span>
+        <span className="sr-only">. {t('account.button')}</span>
         <IconChevronDown size={13} className="text-graphite-400" />
       </button>
       {open && (

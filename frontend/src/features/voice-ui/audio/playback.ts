@@ -83,6 +83,8 @@ export class PcmPlayer {
           this.pending = [];
         })
         .catch((e: unknown) => {
+          // A context closed while its module was loading (e.g. React StrictMode's dev double mount) is not a failure.
+          if (this.ctx !== ctx || ctx.state === 'closed') return;
           console.error('[voice] playback worklet failed to load', e);
         });
     }
