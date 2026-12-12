@@ -1,6 +1,6 @@
 """Extra layout-integrity rules: identifier hygiene, building/zone/wall/opening sanity, physical route
 correctness against wall geometry and openings, machine/space/zone consistency and unreachable areas.
-Every finding code here is part of the validation contract (see docs/handover/upgrade-C.md)."""
+Every finding code here is part of the validation contract."""
 from __future__ import annotations
 
 import math

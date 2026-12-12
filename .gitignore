@@ -26,3 +26,24 @@ playwright-report/
 
 # build caches
 *.tsbuildinfo
+
+# generated test-run records (run-all-tests.ps1)
+docs/evidence/TEST_RUN_*.md
+
+# internal working notes, kept locally
+docs/handover/
+docs/upgrade/
+
+# demo video sources, recordings and local demo data
+video-production/
+scripts/showcase_seed.py
+
+# editor tooling
+.vscode/
+.idea/
+.github/modernize/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

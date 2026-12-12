@@ -1,6 +1,6 @@
 # UI/UX pass: what changed and what was verified
 
-Scope: a first, targeted pass over the defects in `FACTORYVERSE_FINAL_UI_UX_OVERHAUL_AND_BUG_FIX_PROMPT.md`. It is not the full redesign that prompt describes; the "Not done" list below is explicit.
+Scope: a first, targeted pass over the known UI/UX defects. It is not a full redesign; the "Not done" list below is explicit.
 
 ## Changes
 

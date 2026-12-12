@@ -20,7 +20,7 @@ import { FloorLevels } from './world/FloorLevels';
 import { activeFloors, assetFloorId, explodeOffset, floorMap, geometryBounds, isMultiFloor, buildingsWithHiddenGround, legacyShellVisible, visibleFloorIds } from './utils/floors';
 import type { FloorView } from '@/types/spatial';
 
-/** Scene-only extras on top of the shared FactoryWorldProps (requested for the shared types in docs/handover/3d.md). */
+/** Scene-only extras on top of the shared FactoryWorldProps. */
 export interface FactoryWorldExtras {
   /** focus-room request from the app: change `nonce` to re-trigger */
   focusSpace?: { spaceId: string; nonce: number } | null;
