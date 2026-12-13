@@ -5,7 +5,6 @@ Labels: UNIT / MOCKED-AI / OFFLINE-RULES. Nothing here calls Google services.
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 

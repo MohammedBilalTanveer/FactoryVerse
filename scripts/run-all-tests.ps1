@@ -32,15 +32,25 @@ function Gate([string]$Name, [string]$Label, [string]$Dir, [scriptblock]$Cmd, [s
 }
 
 Gate 'secret scan'            'SECURITY'        '.'        { & $Python scripts/secret-scan.py }
+Gate 'asset manifest'         'UNIT'            '.'        { & $Python scripts/asset-manifest.py --check }
 Gate 'backend (all; includes the migration up/down/up round trip on the test DB)' 'UNIT + API-INTEGRATION' 'backend' { & $Python -m pytest -q -rsxX --ignore=tests/security --ignore=tests/rag }
 Gate 'backend security'       'SECURITY'        'backend'  { & $Python -m pytest tests/security -q -rxX }
 Gate 'backend rag'            'RAG-EVAL'        'backend'  { & $Python -m pytest tests/rag -q -rs } -Skip:$Quick -Why 'Quick'
 Gate 'services'               'UNIT + MOCKED-AI + OFFLINE-RULES' 'services' { & $Python -m pytest -q -rs }
 Gate 'frontend vitest'        'UNIT'            'frontend' { npx vitest run }
 Gate 'typescript'             'UNIT'            'frontend' { npx tsc -b }
+Gate 'frontend lint'          'UNIT'            'frontend' { npm run lint }
 Gate 'frontend build'         'UNIT'            'frontend' { npm run build }
-Gate 'e2e database: migrate + seed (non-destructive)' 'API-INTEGRATION' 'backend' { & $Python -m alembic upgrade head; if ($LASTEXITCODE -eq 0) { & $Python -m app.seed --reset } } -Skip:(-not $E2E) -Why 'pass -E2E'
+# Browser tests reset the demo data: they get their own database, never the development one.
+$devDatabase = $env:DATABASE_URL; $devEmbedding = $env:GEMINI_EMBEDDING_MODEL
+if ($E2E) {
+    $e2eDatabase = & $Python scripts/e2e-database.py
+    if ($LASTEXITCODE -ne 0) { Write-Error 'No database for the browser tests; skipping them.'; $E2E = $false }
+    else { $env:DATABASE_URL = $e2eDatabase; $env:GEMINI_EMBEDDING_MODEL = ' ' }
+}
+Gate 'e2e database: migrate + seed (factoryverse_e2e)' 'API-INTEGRATION' 'backend' { & $Python -m alembic upgrade head; if ($LASTEXITCODE -eq 0) { & $Python -m app.seed --reset } } -Skip:(-not $E2E) -Why 'pass -E2E'
 Gate 'playwright E2E + axe'   'BROWSER-E2E + ACCESSIBILITY' 'frontend' { $env:E2E_PYTHON = $Python; npx playwright test -c e2e/playwright.config.ts } -Skip:(-not $E2E) -Why 'pass -E2E (needs migrated + seeded DB and Chromium)'
+$env:DATABASE_URL = $devDatabase; $env:GEMINI_EMBEDDING_MODEL = $devEmbedding
 Gate 'docker compose verify'  'API-INTEGRATION + SECURITY' '.' { pwsh -NoProfile -File scripts/docker-verify.ps1 } -Skip:(-not $Docker) -Why 'pass -Docker (needs a Docker daemon)'
 foreach ($n in 'TYPED-LIVE (real Gemini typed call)', 'MIC-LIVE (browser microphone -> Gemini Live)', 'CLOUD-RUNTIME (deployed Agent Runtime)', 'RAG-EVAL hybrid with live embeddings') {
     $rows.Add([pscustomobject]@{ Gate = $n; Label = ($n -split ' ')[0]; Result = 'NOT RUN'; Detail = 'needs real cloud credentials and a human; never run by this script'; Seconds = 0 })

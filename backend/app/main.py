@@ -147,8 +147,9 @@ try:
     from services.voice.router import router as voice_router  # type: ignore
     app.include_router(voice_router)
     app.state.voice_gateway = "mounted"
-except Exception as exc:  # noqa: BLE001
+except Exception as exc:  # noqa: BLE001 - the voice gateway is optional; the API must still start
     app.state.voice_gateway = f"unavailable: {exc!r}"
+    log.warning("voice gateway not mounted: %s", exc.__class__.__name__)
 
 # optional lifecycle hooks exported by services/voice/router.py (INTEGRATION_GUIDE §3.3)
 if app.state.voice_gateway == "mounted":
@@ -157,5 +158,5 @@ if app.state.voice_gateway == "mounted":
 
         app.state.voice_on_startup = getattr(_voice_mod, "on_startup", None)
         app.state.voice_on_shutdown = getattr(_voice_mod, "on_shutdown", None)
-    except Exception:  # noqa: BLE001
+    except ImportError:  # pragma: no cover - the module was imported just above
         pass

@@ -97,13 +97,13 @@ _STOPWORDS = {
     "show", "status", "what", "whats", "what's", "high", "low", "excessive", "abnormal", "unusual", "and",
     "again", "also", "extra", "started", "starting", "seems", "seem", "looks", "like", "an", "for", "about",
     "rising", "increasing", "big", "small", "now", "today", "just", "really", "so", "where", "navigate",
-    "find", "open", "can", "you", "could", "would", "check", "tell", "of", "do", "does", "did", "unit",
+    "find", "open", "can", "you", "could", "would", "check", "tell", "do", "does", "did", "unit",
     "but", "rather", "instead", "i'm", "im", "said", "one", "s",
     # Kannada (romanised)
     "alli", "ide", "jaasti", "jasti", "tumba", "barta", "bartide", "barthide", "aagide", "agide", "hogide",
     "ge", "ige", "ellide", "hogu", "thorisu", "torisu", "alla", "swalpa", "inda", "na", "nanna", "nodi",
     # Hindi (romanised)
-    "hai", "mein", "me", "raha", "rahi", "ho", "bahut", "zyada", "jyada", "ka", "ki", "ke", "se", "mujhe",
+    "hai", "mein", "raha", "rahi", "ho", "bahut", "zyada", "jyada", "ka", "ki", "ke", "se", "mujhe",
     "par", "pe", "le", "chalo", "dikhao", "kya", "kahan", "batao", "wala", "wali", "nahi", "nahin", "ko",
     "kam", "kammi", "gaya", "gayi",
 }

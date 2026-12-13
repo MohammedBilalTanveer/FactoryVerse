@@ -12,6 +12,7 @@ credentials*.json
 __pycache__/
 *.pyc
 .pytest_cache/
+.ruff_cache/
 *.egg-info/
 
 # frontend
@@ -33,6 +34,21 @@ docs/evidence/TEST_RUN_*.md
 # internal working notes, kept locally
 docs/handover/
 docs/upgrade/
+docs/history/
+docs/reports/BASELINE_AUDIT.md
+docs/reports/REPOSITORY_SIZE_REPORT.md
+
+# presentations, exports and archives (submission files are kept outside the repository)
+*.ppt
+*.pptx
+*.key
+*.pdf
+*.doc
+*.docx
+*.zip
+*.mp4
+*.wav
+~$*
 
 # demo video sources, recordings and local demo data
 video-production/

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import re
+import time
 from dataclasses import dataclass, field
 
 PAGE_RE = re.compile(r"<!--\s*page:\s*(\d+)\s*-->")
@@ -17,8 +18,18 @@ NUM_HEADING_RE = re.compile(r"^(\d+(?:\.\d+){0,3})\.?\s+([A-Z][^\n]{2,78})$")
 LIST_ITEM_RE = re.compile(r"^(?:[-•*]\s+|\d+[.)]\s+)")
 
 
+# Extraction runs inline in a background thread: bound its wall-clock time and paragraph count.
+EXTRACT_TIME_BUDGET_SECONDS = 60.0
+MAX_PARAGRAPHS = 200_000
+
+
 class ExtractionError(ValueError):
     """The file could not be parsed (corrupt, encrypted, empty, or no extractable text)."""
+
+
+def _check_budget(deadline: float) -> None:
+    if time.monotonic() > deadline:
+        raise ExtractionError(f"Extraction exceeded the {EXTRACT_TIME_BUDGET_SECONDS:g}s time budget.")
 
 
 @dataclass
@@ -43,6 +54,8 @@ class _Builder:
         self.sections: list[Section] = []
         self._stack: list[tuple[int, str]] = []
         self._cur: Section | None = None
+        self._deadline = time.monotonic() + EXTRACT_TIME_BUDGET_SECONDS
+        self._count = 0
 
     def heading(self, level: int, title: str) -> None:
         title = re.sub(r"\s+", " ", title).strip()
@@ -53,8 +66,12 @@ class _Builder:
         self.sections.append(self._cur)
 
     def para(self, text: str, page: int | None) -> None:
+        _check_budget(self._deadline)
         text = text.strip()
         if text and self._cur is not None:  # text before the first heading (title block) is not indexed
+            self._count += 1
+            if self._count > MAX_PARAGRAPHS:
+                raise ExtractionError(f"Document has more than {MAX_PARAGRAPHS} paragraphs.")
             self._cur.paragraphs.append((text, page))
 
     def done(self) -> list[Section]:
@@ -142,7 +159,9 @@ def extract_pdf(data: bytes) -> ExtractedDoc:
             raise ExtractionError(f"PDF has {len(reader.pages)} pages; the limit is {MAX_PDF_PAGES}.")
         pages = []
         total = 0
+        deadline = time.monotonic() + EXTRACT_TIME_BUDGET_SECONDS
         for p in reader.pages:
+            _check_budget(deadline)
             t = p.extract_text() or ""
             total += len(t)
             if total > MAX_TEXT_CHARS:

@@ -81,7 +81,7 @@ function WorkOrdersTable({ selectedId, onSelect }: { selectedId: string | null; 
             }
           />}
         {rows.length > 0 && (
-          <table className="w-full border-collapse text-[14px]">
+          <table className="w-full border-collapse text-[14px]" aria-label="Work orders">
             <thead className="sticky top-0">
               <tr className="border-b border-graphite-700">
                 <th className={th}>Number</th>
@@ -96,7 +96,7 @@ function WorkOrdersTable({ selectedId, onSelect }: { selectedId: string | null; 
               {rows.map((w) => (
                 <tr
                   key={w.id}
-                  aria-selected={w.id === selectedId}
+                  aria-current={w.id === selectedId ? 'true' : undefined}
                   className={rowClass(w.id === selectedId)}
                   onClick={() => onSelect(w.id)}
                 >
@@ -173,7 +173,7 @@ function FaultReportsTable() {
         {q.isError && <ErrorState className="m-3" error={q.error} onRetry={() => void q.refetch()} />}
         {q.data && rows.length === 0 && <EmptyState title="No fault reports" body="Fault reports appear here when someone reports a problem by voice or form." />}
         {rows.length > 0 && (
-          <table className="w-full border-collapse text-[14px]">
+          <table className="w-full border-collapse text-[14px]" aria-label="Fault reports">
             <thead className="sticky top-0">
               <tr className="border-b border-graphite-700">
                 <th className={th}>Report</th>

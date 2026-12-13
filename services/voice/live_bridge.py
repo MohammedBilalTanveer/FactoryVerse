@@ -118,7 +118,7 @@ often mixed and romanised. Reply in the worker's language mix, in short spoken s
 
 Tools:
 - Any machine problem report → call run_factory_workflow with the worker's words. Then read back the
-  returned readbackText (machine name and tag, issue, priority, suggested action, whether supervisor
+  returned readbackText (or say; machine name and tag, issue, priority, suggested action, whether supervisor
   approval is needed) and ask the worker to confirm. KEEP THE SPOKEN READ-BACK SHORT: at most three
   short sentences. The full details (SOP code, parts, cause) are already shown on screen; only mention
   them if the worker asks. If it returns NEEDS_CLARIFICATION, ask the question it gives.
@@ -197,6 +197,14 @@ StatusCb = Callable[[str, dict[str, Any]], Awaitable[None]]
 MessageCb = Callable[[types.LiveServerMessage], Awaitable[None]]
 
 
+def _model_busy_after(msg: types.LiveServerMessage, busy: bool) -> bool:
+    """Whether the model is in the middle of a turn after ``msg`` (speaking, or waiting for a tool result)."""
+    sc = msg.server_content
+    if sc is not None and (sc.turn_complete or sc.interrupted):
+        return False
+    return busy or msg.tool_call is not None or (sc is not None and sc.model_turn is not None)
+
+
 class GeminiLiveBridge:
     """One logical Live conversation; transparently reconnects with the resumption handle."""
 
@@ -226,6 +234,7 @@ class GeminiLiveBridge:
         self._handle: Optional[str] = None
         self._first: Optional[asyncio.Future] = None
         self.reconnects = 0
+        self.epoch = 0  # +1 per opened connection: a tool call must be answered on the connection that asked
         self.session_id: Optional[str] = None
 
     @property
@@ -241,30 +250,33 @@ class GeminiLiveBridge:
     async def _run(self) -> None:
         failures = 0
         while not self._closing:
-            go_away = False
+            leaving = False  # the server announced it will close (go_away): reconnect once the model is done speaking
+            model_busy = False
             try:
                 config = build_live_config(voice_name=self._voice, language=self._language, resumption_handle=self._handle)
                 async with self._client.aio.live.connect(model=self.model, config=config) as session:
                     self._session = session
+                    self.epoch += 1
                     self.session_id = getattr(session, "session_id", None)
                     failures = 0
                     if self._first is not None and not self._first.done():
                         self._first.set_result(True)
                     else:
                         await self._on_status("reconnected", {"resumed": self._handle is not None})
-                    while not self._closing and not go_away:
+                    while not self._closing and not leaving:
                         got = False
                         async for msg in session.receive():
                             got = True
                             upd = msg.session_resumption_update
                             if upd is not None and upd.resumable and upd.new_handle:
                                 self._handle = upd.new_handle
+                            model_busy = _model_busy_after(msg, model_busy)
                             if msg.go_away is not None:
-                                go_away = True
+                                leaving = True
                                 await self._on_status("go_away", {"timeLeft": str(msg.go_away.time_left)})
                             await self._on_message(msg)
-                            if go_away:
-                                break
+                            if leaving and not model_busy:
+                                break  # never cut a sentence: the server closes the socket itself if it runs out of time
                         if not got:
                             break
             except asyncio.CancelledError:
@@ -275,7 +287,8 @@ class GeminiLiveBridge:
                     self._first.set_exception(exc)
                     self._session = None
                     return
-                failures += 1
+                if not leaving:  # a close that was announced is not a failure
+                    failures += 1
                 await self._on_status("error", {"message": describe_exception(exc)})
             finally:
                 self._session = None
@@ -289,28 +302,35 @@ class GeminiLiveBridge:
             await asyncio.sleep(min(0.5 * (2 ** failures), 5.0) if failures else 0)
 
     # ── client → Live ──
-    async def send_audio(self, pcm16: bytes) -> bool:
-        s = self._session
-        if s is None:
+    # Every send returns whether the message was handed to an open connection. A socket that closes between two
+    # receive() calls raises here first; that is a reconnect in progress, not a reason to end the voice session.
+    async def _send(self, what: str, send: Callable[[Any], Awaitable[None]]) -> bool:
+        session = self._session
+        if session is None:
             return False
-        await s.send_realtime_input(audio=types.Blob(data=pcm16, mime_type=INPUT_MIME))
-        return True
+        try:
+            await send(session)
+            return True
+        except Exception as exc:  # noqa: BLE001 - the receive loop sees the same closed socket and reconnects
+            log.info("Gemini Live %s not sent: %s", what, describe_exception(exc))
+            return False
 
-    async def send_audio_stream_end(self) -> None:
-        if self._session is not None:
-            await self._session.send_realtime_input(audio_stream_end=True)
+    async def send_audio(self, pcm16: bytes) -> bool:
+        return await self._send("audio", lambda s: s.send_realtime_input(audio=types.Blob(data=pcm16, mime_type=INPUT_MIME)))
 
-    async def send_text_turn(self, text: str, *, turn_complete: bool = True) -> None:
-        if self._session is not None:
-            await self._session.send_client_content(
-                turns=types.Content(role="user", parts=[types.Part(text=text)]), turn_complete=turn_complete
-            )
+    async def send_audio_stream_end(self) -> bool:
+        return await self._send("audio end", lambda s: s.send_realtime_input(audio_stream_end=True))
 
-    async def send_tool_response(self, call_id: str, name: str, response: dict[str, Any]) -> None:
-        if self._session is not None:
-            await self._session.send_tool_response(
-                function_responses=[types.FunctionResponse(id=call_id, name=name, response=response)]
-            )
+    async def send_text_turn(self, text: str, *, turn_complete: bool = True) -> bool:
+        turns = types.Content(role="user", parts=[types.Part(text=text)])
+        return await self._send("text", lambda s: s.send_client_content(turns=turns, turn_complete=turn_complete))
+
+    async def send_tool_responses(self, results: list[tuple[str, str, dict[str, Any]]], *, epoch: int) -> bool:
+        """Answer all calls ``(id, name, response)`` of one model message together, so the model speaks once."""
+        if epoch != self.epoch:
+            return False  # asked on a connection that no longer exists
+        responses = [types.FunctionResponse(id=cid, name=name, response=response) for cid, name, response in results]
+        return await self._send("tool response", lambda s: s.send_tool_response(function_responses=responses))
 
     async def close(self) -> None:
         self._closing = True

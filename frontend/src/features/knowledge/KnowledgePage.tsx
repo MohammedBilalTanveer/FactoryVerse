@@ -94,7 +94,7 @@ export function KnowledgePage() {
               {list.error && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
               {list.data && docs.length === 0 && <EmptyState icon={<IconDoc size={20} />} title="No documents match" body={manage ? 'Upload a PDF, DOCX or Markdown document to get started.' : 'No approved documents match these filters.'} />}
               {docs.length > 0 && (
-                <table className="w-full text-[14px]">
+                <table className="w-full text-[14px]" aria-label="Documents">
                   <thead className="sticky top-0 bg-graphite-900">
                     <tr>
                       <th className={thClass}>Document</th>
@@ -108,8 +108,8 @@ export function KnowledgePage() {
                     {docs.map((d) => (
                       <tr key={d.id} className={rowClass(d.id === selected)} onClick={() => setSelected(d.id)}>
                         <td className={tdClass}>
-                          <button type="button" className="text-left" onClick={() => setSelected(d.id)} aria-label={`Open ${d.sopCode} version ${d.version}`}>
-                            <span className="block font-mono text-[12px] text-graphite-400">{d.sopCode}</span>
+                          <button type="button" className="text-left" onClick={() => setSelected(d.id)}>
+                            <span className="block font-mono text-[12px] text-graphite-400">{d.sopCode}</span>{' '}
                             <span className="text-graphite-100">{d.title}</span>
                           </button>
                         </td>

@@ -5,14 +5,17 @@ Mounted into the backend app by ``backend/app/main.py`` (INTEGRATION_GUIDE.md §
     from services.voice.router import router as voice_router
     app.include_router(voice_router)
 
-Authentication: the ``token`` query parameter is checked by calling ``GET /api/auth/me`` on
-the backend (no Python imports from ``backend.app``). All business calls go over HTTP to
-``FACTORYVERSE_API_BASE_URL``.
+Authentication: the first frame is ``{"type": "auth", "token": <JWT>}``, so the JWT stays out of URLs and
+access logs. It is checked by calling ``GET /api/auth/me`` on the backend (no Python imports from
+``backend.app``). The older ``?token=`` form is still accepted for clients that have not been updated. All
+business calls go over HTTP to ``FACTORYVERSE_API_BASE_URL``.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
@@ -26,10 +29,16 @@ from .backend_api import ServiceApi, WorkerApi
 from .factory_events import FactoryEventsSubscriber, factory_events_url
 from .gateway import VoiceGateway
 from .live_bridge import GeminiLiveBridge
+from services.redact import describe_exception
 
 log = logging.getLogger("factoryverse.voice.router")
 
 router = APIRouter()
+
+AUTH_TIMEOUT_S = 10.0
+MAX_AUTH_FRAME_CHARS = 8192
+MAX_SESSIONS_PER_USER = 4  # several tabs are fine; an open loop of paid Live sessions is not
+_active_sessions: Counter[str] = Counter()
 
 
 @dataclass
@@ -88,13 +97,16 @@ def _live_factory(settings: ServiceSettings) -> Optional[Callable[[VoiceGateway]
     return factory
 
 
-def _events_factory(settings: ServiceSettings, token: str) -> Optional[Callable[[VoiceGateway], Any]]:
+def _events_factory(settings: ServiceSettings, worker: WorkerApi) -> Optional[Callable[[VoiceGateway], Any]]:
     if not deps.events_enabled:
         return None
 
+    async def url() -> str:
+        return factory_events_url(settings.api_base, await worker.events_ticket())
+
     def factory(gw: VoiceGateway) -> FactoryEventsSubscriber:
         return FactoryEventsSubscriber(
-            factory_events_url(settings.api_base, token),
+            url,
             gw.on_factory_event,
             on_reconnect=gw.catch_up_events,
             connect=deps.events_connect,
@@ -103,11 +115,26 @@ def _events_factory(settings: ServiceSettings, token: str) -> Optional[Callable[
     return factory
 
 
+async def _read_auth_frame(websocket: WebSocket) -> str:
+    """The token from the first frame; "" when it is missing, malformed or late."""
+    try:
+        msg = await asyncio.wait_for(websocket.receive(), timeout=AUTH_TIMEOUT_S)
+        text = msg.get("text") or ""
+        if len(text) > MAX_AUTH_FRAME_CHARS:
+            return ""
+        obj = json.loads(text)
+    except (asyncio.TimeoutError, ValueError):
+        return ""
+    if not isinstance(obj, dict) or obj.get("type") != "auth":
+        return ""
+    return str(obj.get("token") or "")
+
+
 @router.websocket("/ws/voice")
 async def voice_ws(websocket: WebSocket) -> None:
     settings = deps.settings_factory()
-    token = websocket.query_params.get("token") or ""
     await websocket.accept()
+    token = websocket.query_params.get("token") or await _read_auth_frame(websocket)
 
     async def send_error_and_close(code: str, message: str, close_code: int, retryable: bool = False) -> None:
         try:
@@ -117,7 +144,7 @@ async def voice_ws(websocket: WebSocket) -> None:
             pass
 
     if not token:
-        await send_error_and_close("UNAUTHENTICATED", "Missing token query parameter.", 4401)
+        await send_error_and_close("UNAUTHENTICATED", "Sign in before starting voice.", 4401)
         return
     worker = WorkerApi(settings.api_base, token, transport=deps.transport, timeout=settings.voice_http_timeout_seconds)
     me = await worker.me()
@@ -132,6 +159,15 @@ async def voice_ws(websocket: WebSocket) -> None:
             retryable=unavailable,
         )
         return
+
+    user_id = str(me["id"])
+    if _active_sessions[user_id] >= MAX_SESSIONS_PER_USER:
+        await worker.aclose()
+        await send_error_and_close(
+            "TOO_MANY_VOICE_SESSIONS", "Voice is already open in several tabs. Close one and try again.", 4429, retryable=True
+        )
+        return
+    _active_sessions[user_id] += 1
 
     service = ServiceApi(
         settings.api_base, settings.service_api_token, on_behalf_of=str(me["id"]), transport=deps.transport,
@@ -154,7 +190,7 @@ async def voice_ws(websocket: WebSocket) -> None:
         worker_api=worker,
         service_api=service if settings.service_api_token else None,
         live_factory=_live_factory(settings),
-        events_factory=_events_factory(settings, token),
+        events_factory=_events_factory(settings, worker),
     )
     try:
         while True:
@@ -182,9 +218,12 @@ async def voice_ws(websocket: WebSocket) -> None:
     except WebSocketDisconnect:
         pass
     except Exception as exc:  # noqa: BLE001
-        log.exception("voice websocket failed")
-        await gw.send_error("GATEWAY_ERROR", f"{type(exc).__name__}: {exc}", True)
+        log.error("voice websocket failed: %s", describe_exception(exc, settings.api_key, token), exc_info=log.isEnabledFor(logging.DEBUG))
+        await gw.send_error("GATEWAY_ERROR", "The voice session ran into a problem and is restarting.", True)
     finally:
+        _active_sessions[user_id] -= 1
+        if _active_sessions[user_id] <= 0:
+            del _active_sessions[user_id]
         await gw.close()
         try:
             await websocket.close()

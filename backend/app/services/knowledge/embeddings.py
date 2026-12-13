@@ -169,7 +169,7 @@ def embed_texts(texts: list[str], task_type: str = DOC_TASK) -> list[list[float]
             model=s.gemini_embedding_model, contents=part, config=cfg))
         try:
             raw = [list(e.values) for e in resp.embeddings]
-        except Exception:  # noqa: BLE001
+        except (AttributeError, TypeError):
             raise EmbeddingError("MALFORMED_RESPONSE") from None
         out.extend(validate_vectors(raw, len(part), len(out[0]) if out else None))
     return out

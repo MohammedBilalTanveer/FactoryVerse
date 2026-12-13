@@ -57,7 +57,11 @@ for (const pg of PAGES) {
       await expect(page.locator('main').first()).toBeVisible({ timeout: 60_000 });
       await page.waitForTimeout(pg.name === 'factory-world' ? 6000 : 1500); // let data and the canvas settle
     }
-    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    // Text that is still fading in is measured with a fraction of its real contrast: scan the settled page.
+    await page.evaluate(() => Promise.all(document.getAnimations()
+      .filter((an) => an.effect?.getComputedTiming().endTime !== Infinity)
+      .map((an) => an.finished.catch(() => undefined))));
+    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     const counts: Counts = { critical: 0, serious: 0, moderate: 0, minor: 0 };
     for (const v of results.violations) counts[v.impact ?? 'minor'] = (counts[v.impact ?? 'minor'] ?? 0) + 1;
     measured[pg.name] = counts;

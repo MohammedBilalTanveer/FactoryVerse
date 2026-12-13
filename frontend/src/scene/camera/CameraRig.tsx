@@ -10,6 +10,7 @@ import * as THREE from 'three';
 type OrbitControlsImpl = React.ComponentRef<typeof OrbitControls>;
 import type { Asset, FactoryLayout } from '@/types/contracts';
 import type { CameraMode, CameraPose, FloorView, NavigationRequest } from '@/types/spatial';
+import { prefersReducedMotion } from '../utils/motion';
 import { clampToRect, easeInOutCubic, siteBounds, zoneIdAtPoint } from '../utils/coords';
 import { buildRoutePath, samplePath, type RoutePath } from '../utils/route';
 import { VERTICAL_MOVE_S, exploreFloorPose, floorBand, floorCameraPreset, floorMap, isMultiFloor, spaceCameraPreset, splitRoute, type RouteLeg } from '../utils/floors';
@@ -66,7 +67,9 @@ export function CameraRig({ layout, assets, mode, selectedAssetId, navigation, o
 
   const tweenTo = (toP: THREE.Vector3, toT: THREE.Vector3, dur = 2.2, done?: () => void, ctrl?: THREE.Vector3) => {
     const c = controls.current;
-    anim.current = { kind: 'tween', fromP: camera.position.clone(), fromT: c ? c.target.clone() : new THREE.Vector3(), toP, toT, ctrl, t: 0, dur, done };
+    // every camera flight (inspect, guided legs, presets) becomes a jump when the user asks for reduced motion
+    const length = prefersReducedMotion() ? 0.01 : dur;
+    anim.current = { kind: 'tween', fromP: camera.position.clone(), fromT: c ? c.target.clone() : new THREE.Vector3(), toP, toT, ctrl, t: 0, dur: length, done };
   };
 
   const assetCenter = (a: Asset) => new THREE.Vector3(a.position.x, Math.min(a.footprint.height * 0.45, 1.6), a.position.z);
@@ -105,7 +108,7 @@ export function CameraRig({ layout, assets, mode, selectedAssetId, navigation, o
       cbs.current.onLeg?.({ index: i, floorId: leg.floorId });
       const path = buildRoutePath(leg.points, eyeY(leg.floorId), 2.0);
       if (path.length < 0.5) return run(i + 1);
-      anim.current = { kind: 'path', path, t: 0, dur: 1.2 + path.length / 6.5, done: () => run(i + 1) };
+      anim.current = { kind: 'path', path, t: 0, dur: prefersReducedMotion() ? 0.01 : 1.2 + path.length / 6.5, done: () => run(i + 1) };
     };
     const first = legs[0];
     const p0 = first.points[0];
@@ -211,7 +214,7 @@ export function CameraRig({ layout, assets, mode, selectedAssetId, navigation, o
     };
     tweenTo(startP, new THREE.Vector3(ahead.x, 1.6, ahead.z), 2.6, () => {
       if (path.length < 0.5) return finish();
-      anim.current = { kind: 'path', path, t: 0, dur: 1.5 + path.length / 6.5, done: finish };
+      anim.current = { kind: 'path', path, t: 0, dur: prefersReducedMotion() ? 0.01 : 1.5 + path.length / 6.5, done: finish };
     }, ctrl);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigation?.requestId]);
@@ -277,6 +280,8 @@ export function CameraRig({ layout, assets, mode, selectedAssetId, navigation, o
   }, []);
 
   const tmp = new THREE.Vector3();
+  // scratch vectors for first-person walking, reused every frame instead of allocated
+  const scratch = useRef({ fwd: new THREE.Vector3(), right: new THREE.Vector3(), mv: new THREE.Vector3(), np: new THREE.Vector3() });
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     const c = controls.current;
@@ -331,10 +336,11 @@ export function CameraRig({ layout, assets, mode, selectedAssetId, navigation, o
           pitch = Math.max(-1.1, Math.min(1.1, pitch + lk.pitch));
           lk.yaw = 0;
           lk.pitch = 0;
-          const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-          const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+          const { fwd, right, mv, np } = scratch.current;
+          fwd.set(Math.sin(yaw), 0, Math.cos(yaw));
+          right.set(-fwd.z, 0, fwd.x);
           const speed = (k.has('shift') ? 12 : 5) * dt;
-          const mv = new THREE.Vector3();
+          mv.set(0, 0, 0);
           if (k.has('w') || k.has('arrowup')) mv.add(fwd);
           if (k.has('s') || k.has('arrowdown')) mv.sub(fwd);
           if (k.has('d')) mv.add(right);
@@ -344,7 +350,7 @@ export function CameraRig({ layout, assets, mode, selectedAssetId, navigation, o
           lk.walk = 0;
           if (k.has('e')) mv.y += speed * 0.6;
           if (k.has('q')) mv.y -= speed * 0.6;
-          const np = camera.position.clone().add(mv);
+          np.copy(camera.position).add(mv);
           const [cx, cz] = clampToRect(np.x, np.z, bounds);
           const lo = band ? band.minY : 0.3;
           const hi = band ? band.maxY : Math.min(Math.max(9, maxTop + 4), 9999);

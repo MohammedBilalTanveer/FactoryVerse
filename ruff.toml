@@ -1,0 +1,18 @@
+# Run: ruff check backend services infra scripts
+target-version = "py312"
+extend-exclude = [".venv", ".local", "video-production"]
+
+[lint]
+select = ["E9", "F", "B", "C901"]
+ignore = [
+    "B008",  # FastAPI declares dependencies as parameter defaults
+    "B023",  # only small helpers that are called inside the loop that defines them
+    "B905",  # zip() over neighbours of one list is meant to stop early
+]
+
+[lint.per-file-ignores]
+"backend/tests/rag/*" = ["F811"]  # pytest fixtures imported from a sibling module
+
+[lint.mccabe]
+# A ceiling against new giant functions, not a target: most functions are below 15.
+max-complexity = 25

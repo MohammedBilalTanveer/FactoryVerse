@@ -86,7 +86,7 @@ export function WorkflowTimeline({ wo }: { wo: Pick<WorkOrder, 'status' | 'requi
               <span
                 className={clsx(
                   'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px]',
-                  s.state === 'done' && 'border-accent-500 bg-accent-600 text-white',
+                  s.state === 'done' && 'border-accent-500 bg-accent-600 text-graphite-950',
                   s.state === 'current' && 'border-accent-400 bg-graphite-900 text-accent-400',
                   s.state === 'upcoming' && 'border-graphite-500 bg-graphite-900 text-graphite-400',
                   s.state === 'skipped' && 'border-dashed border-graphite-500 bg-graphite-900 text-graphite-400',

@@ -1,6 +1,8 @@
 """Operational endpoints: readiness probe and metrics export (no secrets, no user data)."""
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy import text
 
@@ -10,6 +12,7 @@ from app.core.security import require_roles
 from app.db.session import new_session
 
 router = APIRouter(tags=["diagnostics"])
+log = logging.getLogger("factoryverse.diagnostics")
 
 
 def _alembic_head() -> str | None:
@@ -22,7 +25,8 @@ def _alembic_head() -> str | None:
         cfg = Config(str(BACKEND_DIR / "alembic.ini"))
         cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
         return ScriptDirectory.from_config(cfg).get_current_head()
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001 - readiness reports "unknown"
+        log.warning("could not read the alembic head (%s)", exc.__class__.__name__)
         return None
 
 
@@ -39,10 +43,12 @@ def ready(response: Response):
             cur = db.execute(text("SELECT version_num FROM alembic_version")).scalar()
             head = _alembic_head()
             checks["migrations"] = "ok" if head and cur == head else ("behind" if head else "unknown")
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            log.warning("readiness: migration table unreadable (%s)", exc.__class__.__name__)
             db.rollback()
             checks["migrations"] = "missing"
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        log.warning("readiness: database unavailable (%s)", exc.__class__.__name__)
         checks["database"] = "error"
     finally:
         db.close()

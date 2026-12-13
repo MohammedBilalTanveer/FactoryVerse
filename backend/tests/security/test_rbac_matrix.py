@@ -86,7 +86,8 @@ def _remove_probe_documents(database):
         db.close()
 
 
-# Some routes validate the body before their role check (finding SEC-08), so denial is probed with a well-formed body.
+# Role gates are dependencies, resolved before body validation (SEC-08), so denial does not need a well-formed body.
+# BODIES is kept for the allowed-role probes.
 BODIES = {"/reject": {"reason": "security probe"}, "/progress": {"status": "IN_PROGRESS"}}
 
 
@@ -179,3 +180,24 @@ def test_plant_admin_cannot_approve(client, role_tokens):
 def test_agent_cannot_confirm_without_worker_obo(client):
     r = client.post(f"/api/work-orders/{DUMMY}/confirm", json={}, headers={"Authorization": "Bearer test-service-token"})
     assert r.status_code in (400, 403)
+
+
+# SEC-08: a role without access gets 403 even when the body is empty or malformed (never 400/422).
+BAD_BODY_DENIED = [
+    ("POST", f"/api/work-orders/{DUMMY}/reject", {"OPERATOR", "TECHNICIAN", "PLANT_ADMIN", "AGENT"}),
+    ("POST", f"/api/work-orders/{DUMMY}/progress", {"OPERATOR", "PLANT_ADMIN", "AGENT"}),
+    ("POST", "/api/knowledge/documents", {"OPERATOR", "TECHNICIAN", "AGENT"}),
+]
+
+
+@pytest.mark.parametrize("method,path,denied", BAD_BODY_DENIED, ids=[f"{m} {p}" for m, p, _ in BAD_BODY_DENIED])
+def test_denied_role_gets_403_before_body_validation(client, headers_for, method, path, denied):
+    for role in sorted(denied):
+        # (syntactically broken JSON is rejected by Starlette before any dependency runs; schema errors are not)
+        for kw in ({}, {"json": {"unexpected": [1, 2]}}, {"json": [1, 2]}):
+            if path == "/api/knowledge/documents" and kw:
+                continue  # multipart route: a missing file part is the malformed case
+            h = {**headers_for(role), **kw.get("headers", {})}
+            r = client.request(method, path, **{**kw, "headers": h})
+            assert r.status_code == 403, (role, path, kw, r.status_code, r.text[:200])
+            assert r.json()["error"]["code"] == "FORBIDDEN"

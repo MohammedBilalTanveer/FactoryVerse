@@ -225,12 +225,26 @@ if (typeof AudioWorkletProcessor !== 'undefined' && typeof registerProcessor ===
       super();
       const p = (options && options.processorOptions) || {};
       this.ring = new FvJitterRing(Object.assign({}, p, { outRate: sampleRate }));
+      // One source at a time. A port that is replaced or detached is closed here, on the audio thread, so audio
+      // the old socket still had in flight can never reach the ring of a newer session.
+      this.source = null;
+      const detach = () => {
+        if (!this.source) return;
+        this.source.onmessage = null;
+        this.source.close();
+        this.source = null;
+      };
       const onData = (ev) => {
         const d = ev.data;
         if (d instanceof ArrayBuffer) this.ring.pushBytes(d);
         else if (d && d.type === 'flush') this.ring.flush();
-        else if (d && d.type === 'port' && d.port) {
+        else if (d && d.type === 'detach') {
+          detach();
+          this.ring.flush();
+        } else if (d && d.type === 'port' && d.port) {
           // A direct line from the voice-socket worker: audio and barge-in flushes skip the main thread.
+          detach();
+          this.source = d.port;
           d.port.onmessage = onData;
         }
       };

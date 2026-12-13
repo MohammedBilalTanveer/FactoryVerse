@@ -168,7 +168,7 @@ function onServer(s: VoiceReducerState, msg: VoiceServerMessage, at: number): Vo
         workflow: { stage: msg.stage, assetId: msg.assetId, workOrder: msg.workOrder, evidence: msg.evidence, message: msg.message, at },
       };
     case 'latency': {
-      const rawMarks = { ...s.rawMarks, [msg.turnId]: { ...(s.rawMarks[msg.turnId] ?? {}), ...msg.marks } };
+      const rawMarks = { ...s.rawMarks, [msg.turnId]: { ...s.rawMarks[msg.turnId], ...msg.marks } };
       const next = { ...s, rawMarks };
       return { ...next, latency: upsertLatency(next, msg.turnId) };
     }

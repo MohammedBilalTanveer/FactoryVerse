@@ -31,6 +31,18 @@ def _require(ctx: ActionContext, *roles: str) -> None:
                         role=ctx.principal.role, allowed=list(roles))
 
 
+def _role_gate(*roles: str):
+    """Dependency form of `_require`: FastAPI resolves dependencies before validating the body, so a caller
+    without the role gets 403 even when the body is malformed (never a 400/422 that reveals the schema)."""
+
+    def _dep(p: Principal = Depends(get_principal)) -> None:
+        if p.role not in roles:
+            raise forbidden(f"Role {p.role} is not allowed; requires one of {', '.join(roles)}.",
+                            role=p.role, allowed=list(roles))
+
+    return _dep
+
+
 def _body(model) -> dict:
     return model.model_dump(by_alias=True, mode="json")
 
@@ -58,8 +70,7 @@ def fault_report_summary(assetId: str | None = None, status: str | None = None, 
 
 @router.post("/fault-reports", status_code=201)
 def create_fault_report(request: Request, body: S.FaultReportIn, ctx: ActionContext = Depends(action_context),
-                        db: Session = Depends(get_db)):
-    _require(ctx, *REPORTER_ROLES)
+                        db: Session = Depends(get_db), _: None = Depends(_role_gate(*REPORTER_ROLES))):
 
     def handler():
         fr, dup, open_wos = fault_reports.create(db, ctx, body)
@@ -73,8 +84,7 @@ def create_fault_report(request: Request, body: S.FaultReportIn, ctx: ActionCont
 # ───────────── work orders ─────────────
 @router.post("/work-orders/proposals", status_code=201)
 def propose(request: Request, body: S.ProposalIn, ctx: ActionContext = Depends(action_context),
-            db: Session = Depends(get_db)):
-    _require(ctx, *REPORTER_ROLES)
+            db: Session = Depends(get_db), _: None = Depends(_role_gate(*REPORTER_ROLES))):
 
     def handler():
         wo, token = wos.propose(db, ctx, body)
@@ -131,8 +141,7 @@ def approve(wo_id: str, request: Request, body: S.ReasonIn | None = None,
 
 @router.post("/work-orders/{wo_id}/reject")
 def reject(wo_id: str, request: Request, body: S.RequiredReasonIn, ctx: ActionContext = Depends(action_context),
-           db: Session = Depends(get_db)):
-    _require(ctx, *APPROVERS)
+           db: Session = Depends(get_db), _: None = Depends(_role_gate(*APPROVERS))):
     return _transition_route(request, ctx, db, _body(body), lambda: wos.reject(db, ctx, wo_id, body.reason))
 
 
@@ -144,8 +153,7 @@ def commit(wo_id: str, request: Request, ctx: ActionContext = Depends(action_con
 
 @router.post("/work-orders/{wo_id}/progress")
 def progress(wo_id: str, request: Request, body: S.ProgressIn, ctx: ActionContext = Depends(action_context),
-             db: Session = Depends(get_db)):
-    _require(ctx, "TECHNICIAN", "SUPERVISOR", "MANAGER")
+             db: Session = Depends(get_db), _: None = Depends(_role_gate("TECHNICIAN", "SUPERVISOR", "MANAGER"))):
     return _transition_route(request, ctx, db, _body(body),
                              lambda: wos.progress(db, ctx, wo_id, body.status, body.notes))
 
@@ -154,8 +162,7 @@ def progress(wo_id: str, request: Request, body: S.ProgressIn, ctx: ActionContex
 def list_work_orders(status: str | None = None, assetId: str | None = None, mine: bool = False,
                      page: Page = Depends(), ctx: ActionContext = Depends(action_context),
                      db: Session = Depends(get_db)):
-    return [ser.work_order_dict(db, w)
-            for w in wos.list_work_orders(db, ctx, status, assetId, mine, page.limit, page.offset)]
+    return ser.work_order_dicts(db, wos.list_work_orders(db, ctx, status, assetId, mine, page.limit, page.offset))
 
 
 @router.get("/work-orders/{wo_id}")
@@ -166,7 +173,7 @@ def work_order_detail(wo_id: str, db: Session = Depends(get_db), principal: Prin
 # ───────────── approvals / audit / events / analytics ─────────────
 @router.get("/approvals/pending")
 def approvals_pending(db: Session = Depends(get_db), _: Principal = Depends(require_roles(*APPROVERS))):
-    return [ser.work_order_dict(db, w) for w in wos.pending_approvals(db)]
+    return ser.work_order_dicts(db, wos.pending_approvals(db))
 
 
 @router.get("/approvals/history")

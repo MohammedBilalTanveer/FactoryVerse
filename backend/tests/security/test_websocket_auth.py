@@ -118,3 +118,30 @@ def test_event_audience_over_websocket(client, auth, role_tokens, reset):
         ops = [ows.receive_json()["type"] for _ in range(3)]
     assert "approval.requested" in sup and "approval.decided" in sup
     assert ops == ["work_order.proposed", "work_order.confirmed", "work_order.created"]
+
+
+def test_subscription_released_when_handshake_send_fails(client, role_tokens, monkeypatch):
+    """A client that vanishes while the hello frame is being sent must not leave a queue subscribed."""
+    from starlette.websockets import WebSocket
+
+    from app.realtime.manager import bus
+
+    before = bus.connection_count
+    monkeypatch.setattr(WebSocket, "send_json", lambda self, *a, **k: (_ for _ in ()).throw(RuntimeError("gone")))
+    t = _ticket(client, role_tokens["OPERATOR"])
+    with pytest.raises(Exception):  # noqa: B017 - the test client surfaces the server-side error or the close
+        with client.websocket_connect(f"{WS}?ticket={t}") as ws:
+            ws.receive_json()
+    assert bus.connection_count == before
+
+
+def test_connection_cap_rejects_new_sockets(client, role_tokens, monkeypatch):
+    from app.realtime import ws as ws_mod
+    from app.realtime.manager import bus
+
+    monkeypatch.setattr(ws_mod, "MAX_CONNECTIONS", bus.connection_count)
+    t = _ticket(client, role_tokens["OPERATOR"])
+    with pytest.raises(WebSocketDisconnect) as exc:
+        with client.websocket_connect(f"{WS}?ticket={t}") as ws:
+            ws.receive_json()
+    assert exc.value.code == 1013

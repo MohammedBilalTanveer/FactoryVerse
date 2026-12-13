@@ -1,5 +1,23 @@
 # Security findings (Session F audit, 2026-12-05)
 
+## Update, 13 December 2026
+
+These rows replace the status in the original table below.
+
+| ID | Status now | Evidence |
+|---|---|---|
+| SEC-04 | **Fixed.** Uploads have limits on archive entries, unpacked size, PDF pages and paragraphs, plus a 60 s limit on text extraction. The time limit is checked between paragraphs and pages, so it can't stop a single very slow page | `tests/security/test_uploads.py` |
+| SEC-07 | **Fixed.** Document codes with path or control characters are refused | `test_uploads.py` |
+| SEC-08 | **Fixed** for valid JSON. Broken JSON still returns 400 before the role check | `test_denied_role_gets_403_before_body_validation` |
+| SEC-16 | **Fixed.** The voice socket takes the token in its first frame, and the gateway uses a one-time ticket for the events stream. The old address form is still accepted for older clients | `services/tests/test_voice_router_security.py` |
+| SEC-21 | **New, fixed.** The voice gateway had no limit on sessions per user, message length, audio frame size or context fields sent to the model | `test_voice_router_security.py` |
+| SEC-22 | **New, fixed.** Voice gateway failures sent internal error text to the browser | `test_internal_errors_are_not_shown_to_the_client` |
+| SEC-23 | **New, fixed.** An events connection that closed during its first message left its subscription behind | `test_websocket_auth.py` |
+
+Still open: SEC-13, SEC-14, SEC-15 and SEC-17. `pip-audit` on `backend/requirements.txt` and `npm audit` found no known vulnerabilities on this date, and CI now fails if they do.
+
+## Original audit
+
 Scope: backend auth, tokens, WebSocket, uploads, logging, configuration, Docker/deployment, dependencies. Method: code
 review + the `SECURITY` suite (`backend/tests/security`, 197 passed / 3 xfailed) + a real `docker compose` run.
 Severity: **High** = exploitable or leaks credentials in a realistic deployment; **Medium** = weakens a control or
@@ -25,7 +43,7 @@ named), **ACCEPTED** (needs an explicit risk acceptance by the orchestrator/owne
 | SEC-15 | Medium | HS256 shared secret, 12 h tokens, no revocation list or key rotation (`kid`) | `core/security.py` | F / orchestrator | **ACCEPTED (prototype)**. Recommend: 15-60 min access token + refresh, or `kid`-based rotation; deactivating a user already blocks them on the next request. |
 | SEC-16 | Medium | The voice gateway authenticates `/ws/voice?token=<JWT>` and forwards the JWT in the events-socket URL (`factory_events_url(api_base, token)`) | `services/voice/router.py:107,95` | **A** | **OPEN**: accept `?ticket=` (purpose `voice`), and obtain a `factory-events` ticket on behalf of the worker instead of reusing the JWT in a URL. |
 | SEC-17 | Medium | Knowledge files live in `.local/knowledge` (local disk) with no backup, retention or malware scanning; scanning is **not implemented** and must not be claimed | `documents.py::storage_dir` | B / ops | **OPEN**: compose mounts a named volume; define backup (pg_dump + volume snapshot), retention, and a scan step (ClamAV) before any public upload endpoint. |
-| SEC-18 | Info | Dependencies: `pip-audit -r backend/requirements.txt` → no known vulnerabilities; `npm audit` (all and `--omit=dev`) → 0 vulnerabilities (2026-12-05). `services/requirements.txt` not audited (needs a resolver run). | command output in `docs/evidence/TEST_RESULTS_F.md` | F | **PASS**; re-run in CI (job `security-scans`, warnings only). |
+| SEC-18 | Info | Dependencies: `pip-audit -r backend/requirements.txt` → no known vulnerabilities; `npm audit` (all and `--omit=dev`) → 0 vulnerabilities (2026-12-05). `services/requirements.txt` not audited (needs a resolver run). | command output | F | **PASS**; re-run in CI (job `security-scans`, warnings only). |
 | SEC-19 | Info | Agent/RBAC: service principal denied every `NEVER_FOR_AGENT` permission, even if it claims a human role; unauthenticated sweep of every OpenAPI route returns 401 | `test_rbac_matrix.py` | F | **PASS**. |
 | SEC-20 | Info | Event audiences: `visible_to` verified for 17 event types × 6 roles; REST catch-up and live sockets hide `approval.*`, `knowledge.*`, `factory.draft_updated` from operators/technicians/agent | `test_event_audience.py`, `test_websocket_auth.py::test_event_audience_over_websocket` | F | **PASS**. |
 

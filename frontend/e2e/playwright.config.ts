@@ -5,9 +5,11 @@ import { fileURLToPath } from 'node:url';
 /**
  * BROWSER-E2E + ACCESSIBILITY config.
  *
- * Starts (or reuses) a backend in OFFLINE mode (no Gemini, no simulator) and Vite, on dedicated ports:
+ * Builds the app and serves that build (so the tests see what ships, and a running dev server does not get in the
+ * way), with a backend in OFFLINE mode (no Gemini, no simulator). Both use dedicated ports:
  *   E2E_BACKEND_PORT (default 8136), E2E_VITE_PORT (default 5186), E2E_PYTHON (default `python`).
- * The database must already be migrated and seeded (`alembic upgrade head`; `python -m app.seed --reset`).
+ * Set DATABASE_URL to a separate database: the tests reset the demo data (scripts/run-all-tests.ps1 -E2E does this).
+ * It must already be migrated and seeded (`alembic upgrade head`; `python -m app.seed --reset`).
  * Run:  npx playwright test -c e2e/playwright.config.ts
  */
 const here = dirname(fileURLToPath(import.meta.url));
@@ -49,11 +51,11 @@ export default defineConfig({
       } as Record<string, string>,
     },
     {
-      command: `npx vite --port ${vitePort}`,
+      command: `npx vite build && npx vite preview --port ${vitePort} --strictPort`,
       cwd: resolve(here, '..'),
       url: `http://localhost:${vitePort}/`,
       reuseExistingServer: true,
-      timeout: 90_000,
+      timeout: 180_000,
       env: { API_TARGET: api, DEV_PORT: String(vitePort) } as Record<string, string>,
     },
   ],

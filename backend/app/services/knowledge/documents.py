@@ -23,7 +23,7 @@ from typing import Any
 
 import yaml
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import SOP_DIR
 from app.core import enums as _enums
@@ -121,12 +121,19 @@ def _front_matter(data: bytes) -> dict:
     return meta if isinstance(meta, dict) else {}
 
 
+def validate_sop_code(code: str) -> str:
+    """sopCode ends up in storage rows and download filenames: no path separators, '..' or control characters."""
+    if "/" in code or "\\" in code or ".." in code or any(ord(c) < 32 or ord(c) == 127 for c in code):
+        raise validation("sopCode must not contain '/', '\\', '..' or control characters.")
+    return code
+
+
 def _clean_metadata(meta: dict, filename: str, ext: str, data: bytes, sha: str) -> dict:
     fm = _front_matter(data) if ext == "md" else {}
     pick = lambda k: meta.get(k) if meta.get(k) not in (None, "") else fm.get(k)  # noqa: E731
     stem = re.sub(r"[_-]v?\d+(\.\d+)*$", "", filename.rsplit(".", 1)[0])
     out = {
-        "sop_code": str(pick("sopCode") or f"DOC-{sha[:8].upper()}")[:32],
+        "sop_code": validate_sop_code(str(pick("sopCode") or f"DOC-{sha[:8].upper()}"))[:32],
         "title": str(pick("title") or stem.replace("_", " "))[:300],
         "version": str(pick("version") or "1.0")[:16],
         "document_type": pick("documentType") or "MAINTENANCE_SOP",
@@ -411,8 +418,11 @@ def doc_dict(doc: MaintenanceSop, *, detail: bool = False, db: Session | None = 
 
 
 def list_documents(db: Session, *, can_manage: bool, status: str | None = None, equipment_type: str | None = None,
-                   q: str | None = None, document_type: str | None = None) -> list[dict]:
-    stmt = select(MaintenanceSop).order_by(MaintenanceSop.sop_code, MaintenanceSop.version)
+                   q: str | None = None, document_type: str | None = None, limit: int = 1000) -> list[dict]:
+    # chunks are read for the count / embedding status only: one batched query instead of one per document
+    stmt = (select(MaintenanceSop).options(selectinload(MaintenanceSop.chunks).load_only(
+        SopChunk.id, SopChunk.chunk_index, SopChunk.embedding, SopChunk.embedding_model))
+            .order_by(MaintenanceSop.sop_code, MaintenanceSop.version))
     if not can_manage:
         stmt = stmt.where(MaintenanceSop.status == "APPROVED")
     elif status:
@@ -427,7 +437,7 @@ def list_documents(db: Session, *, can_manage: bool, status: str | None = None, 
                               func.lower(func.coalesce(MaintenanceSop.manufacturer, "")).like(like)))
     if not can_manage and status and status != "APPROVED":
         return []
-    return [doc_dict(s) for s in db.execute(stmt).scalars()]
+    return [doc_dict(s) for s in db.execute(stmt.limit(limit)).scalars()]
 
 
 def parse_metadata_field(raw: str | None) -> dict:

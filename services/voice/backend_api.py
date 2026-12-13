@@ -24,6 +24,13 @@ class WorkerApi(BackendClient):
     async def me(self) -> Any:
         return await self.request("GET", "/api/auth/me")
 
+    async def events_ticket(self) -> str:
+        """A single-use ticket for ``/ws/factory-events``."""
+        res = await self.request("POST", "/api/auth/ws-ticket", json={"purpose": "factory-events"})
+        if not isinstance(res, dict) or not res.get("ticket"):
+            raise ConnectionError("the backend issued no WebSocket ticket")
+        return str(res["ticket"])
+
     async def resolve(self, q: str) -> Any:
         return await self.find_asset(q)
 

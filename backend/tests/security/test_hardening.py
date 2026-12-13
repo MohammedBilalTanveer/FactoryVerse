@@ -64,7 +64,6 @@ def test_unhandled_error_does_not_leak_internals(client, auth, monkeypatch):
         raise RuntimeError("secret-internal-detail /etc/passwd")
 
     monkeypatch.setattr(a, "get_asset", boom, raising=False)
-    from app.main import app as fastapi_app
 
     r = client.get("/api/zones", headers=auth("operator.ravi"))
     assert "Traceback" not in r.text and "secret-internal" not in r.text

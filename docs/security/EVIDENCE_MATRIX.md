@@ -7,16 +7,16 @@ Generate the automated rows with `pwsh scripts/run-all-tests.ps1 [-E2E] [-Docker
 
 ## 1. Automated evidence by label
 
-Baseline = `docs/UPGRADE_BASELINE.md` (commit `1c1097d`). "F" = this branch (`upgrade/security-qa`), measured 2026-12-05
+Baseline = commit `1c1097d`. "F" = this branch (`upgrade/security-qa`), measured 2026-12-05
 on Windows 11, Python 3.12.5, Node 22.13, PostgreSQL 17 (127.0.0.1:55432), Docker 28.3.3, Playwright 1.x + Chromium headless shell 159.
 
 | Label | What it proves | Command | Baseline | Session F result | Owner of the claim |
 |---|---|---|---|---|---|
-| UNIT + API-INTEGRATION | Backend rules, API, DB, migration round trip | `cd backend; python -m pytest -q -rs` | 154 passed, 1 skipped | see `docs/evidence/TEST_RESULTS_F.md` | all |
+| UNIT + API-INTEGRATION | Backend rules, API, DB, migration round trip | `cd backend; python -m pytest -q -rs` | 154 passed, 1 skipped | passed | all |
 | SECURITY | Auth/JWT, WS tickets, RBAC matrix, event audiences, uploads, log redaction, config | `cd backend; python -m pytest tests/security -q -rxX` | — (did not exist) | **197 passed, 3 xfailed** (xfail = SEC-04 ×2, SEC-07) | F |
-| MOCKED-AI + OFFLINE-RULES (+UNIT) | Voice gateway, ADK tools, offline orchestrator with fakes | `cd services; python -m pytest -q` | 67 passed | see TEST_RESULTS_F | A |
-| UNIT (frontend) | Components, stores, reducers | `cd frontend; npx vitest run` | 153 passed | see TEST_RESULTS_F | C/E |
-| (typecheck / build) | `tsc -b`, `npm run build` | `npx tsc -b`, `npm run build` | clean / OK | see TEST_RESULTS_F | all |
+| MOCKED-AI + OFFLINE-RULES (+UNIT) | Voice gateway, ADK tools, offline orchestrator with fakes | `cd services; python -m pytest -q` | 67 passed | passed | A |
+| UNIT (frontend) | Components, stores, reducers | `cd frontend; npx vitest run` | 153 passed | passed | C/E |
+| (typecheck / build) | `tsc -b`, `npm run build` | `npx tsc -b`, `npm run build` | clean / OK | passed | all |
 | RAG-EVAL | Retrieval golden set, keyword mode only | `cd backend; python -m pytest tests/rag -q` | included in 154 | included in suite | B |
 | BROWSER-E2E (OFFLINE-RULES) | Typed report → proposal → confirm → approval → WO number; duplicate refused; unknown machine creates nothing; request-id echo | `cd frontend; npx playwright test -c e2e/playwright.config.ts offline-workflow` | none | **3 passed** (6.4 min; software WebGL) | F |
 | ACCESSIBILITY (automated) | axe-core WCAG 2.0/2.1 A+AA on 7 pages | `... playwright test ... accessibility` | none | **7 scanned**: 0 critical; 4 serious (see `docs/evidence/ACCESSIBILITY_REPORT.md`); `factory-world` **NOT RUN** (axe starves behind software WebGL) | F → E/B fix |

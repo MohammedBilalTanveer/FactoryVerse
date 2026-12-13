@@ -6,10 +6,10 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, Uplo
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
-from app import schemas as S
 from app.api.deps import action_context
 from app.core.enums import FaultCategory
-from app.core.errors import AppError, forbidden, not_found, validation
+from app.core.errors import forbidden, not_found, validation
+from app.core.permissions import has_permission
 from app.core.security import Principal, get_principal
 from app.db.session import get_db
 from app.services import inventory
@@ -20,14 +20,6 @@ from app.services.knowledge import documents as kd
 from app.services.knowledge import search as ks
 from app.services.knowledge.schemas import KnowledgeSearchRequest
 
-try:  # permission map ships with the backend layout branch (core/permissions.py)
-    from app.core.permissions import has_permission
-except ImportError:  # pragma: no cover - pre-merge fallback with identical semantics
-    _MANAGE = {"SUPERVISOR", "MANAGER", "PLANT_ADMIN"}
-
-    def has_permission(p: Principal, permission: str) -> bool:  # type: ignore[misc]
-        return p.role in _MANAGE and not p.is_service
-
 router = APIRouter(prefix="/api", tags=["knowledge", "inventory"], dependencies=[Depends(get_principal)])
 MANAGE = "manageKnowledgeDocuments"
 APPROVE = "approveKnowledgeDocuments"
@@ -36,6 +28,17 @@ APPROVE = "approveKnowledgeDocuments"
 def _need(p: Principal, permission: str) -> None:
     if not has_permission(p, permission):
         raise forbidden(f"Role {p.role} lacks permission {permission}.", role=p.role, requiredPermissions=[permission])
+
+
+def _permission_gate(permission: str):
+    """Dependency form of `_need`: resolved before the multipart body is validated, so a role without the
+    permission gets 403 even for a malformed upload."""
+
+    def _dep(p: Principal = Depends(get_principal)) -> Principal:
+        _need(p, permission)
+        return p
+
+    return _dep
 
 
 # ───────────── knowledge ─────────────
@@ -48,17 +51,17 @@ def knowledge_search(body: KnowledgeSearchRequest, db: Session = Depends(get_db)
 
 @router.get("/knowledge/documents")
 def knowledge_documents(status: str | None = None, equipmentType: str | None = None, q: str | None = None,
-                        documentType: str | None = None, p: Principal = Depends(get_principal),
-                        db: Session = Depends(get_db)):
+                        documentType: str | None = None, limit: int = Query(500, ge=1, le=1000),
+                        p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     """Approved documents for everyone; other statuses only with manageKnowledgeDocuments."""
     return kd.list_documents(db, can_manage=has_permission(p, MANAGE), status=status, equipment_type=equipmentType,
-                             q=q, document_type=documentType)
+                             q=q, document_type=documentType, limit=limit)
 
 
 @router.post("/knowledge/documents", status_code=201)
 async def upload_document(background: BackgroundTasks, file: UploadFile = File(...), metadata: str | None = Form(None),
-                          ctx: ActionContext = Depends(action_context), db: Session = Depends(get_db)):
-    _need(ctx.principal, MANAGE)
+                          ctx: ActionContext = Depends(action_context), db: Session = Depends(get_db),
+                          _: Principal = Depends(_permission_gate(MANAGE))):
     data = await file.read(kd.MAX_BYTES + 1)
     doc = kd.create_upload(db, ctx, file.filename or "upload", data, kd.parse_metadata_field(metadata))
     db.commit()
@@ -137,9 +140,9 @@ def archive_document(doc_id: str, ctx: ActionContext = Depends(action_context), 
 # ───────────── inventory ─────────────
 @router.get("/inventory/parts")
 def parts(query: str | None = None, assetId: str | None = None, faultCategory: FaultCategory | None = None,
-          db: Session = Depends(get_db)):
+          limit: int = Query(500, ge=1, le=1000), db: Session = Depends(get_db)):
     asset = get_asset(db, assetId) if assetId else None
-    return [ser.part_dict(p) for p in inventory.list_parts(db, query, asset, faultCategory)]
+    return [ser.part_dict(p) for p in inventory.list_parts(db, query, asset, faultCategory)[:limit]]
 
 
 @router.get("/inventory/check")

@@ -924,7 +924,7 @@ Retrieved chunks are **untrusted data**. The agent's instruction says document t
 | Piece | Location | Role |
 |---|---|---|
 | Browser audio client | `frontend/src/features/voice-ui/audio/*` | `useVoiceSession()`: capture worklet -> resampler (windowed-sinc, to 16 kHz) -> PCM16 20 ms frames; 24 kHz playback with an 80 ms jitter buffer; reducer for state/transcript/activity/latency; WebSocket with backoff reconnect (0.5 s -> 10 s, max 6, not after close code 4401) |
-| Voice gateway | `services/voice/gateway.py`, `router.py` | `/ws/voice` mounted into FastAPI. Authenticates `?token=` through `GET /api/auth/me`, runs the turn/tool/state machine, confirm/cancel/correct guards, factory-event relay. **Never writes to the database or imports `backend.app`** |
+| Voice gateway | `services/voice/gateway.py` on `live_turns.py`, `offline_turns.py`, `tools.py`, `work_order_events.py`, `session.py`; `router.py` | `/ws/voice` mounted into FastAPI. Authenticates the token of the first frame through `GET /api/auth/me`, runs the turn/tool/state machine, confirm/cancel/correct guards, factory-event relay. **Never writes to the database or imports `backend.app`** |
 | Gemini Live bridge | `services/voice/live_bridge.py` | `client.aio.live.connect` with tool declarations, input/output transcription, VAD, session resumption, sliding-window context compression |
 | Factory Operations Agent | `services/agent/agent.py` | ADK `Agent` named `factory_operations_agent` with 12 function tools and a structured output schema |
 | Offline orchestrator | `services/agent/offline_orchestrator.py`, `classifier.py` | Deterministic no-LLM workflow running the same tool sequence |
@@ -1849,7 +1849,7 @@ Prototype scope: simulated data, rectangles-only layout editing, no building rot
 
 ## 22. Latest update (2026-12-06): what changed after section 21, and current verified status
 
-**This section supersedes the "Evidence summary" (21.3) and "Not verified" (21.4) rows that mention the Render backend and the agent.** Everything below was done in the latest round; the evidence labels are `TESTED_LOCAL`, `TESTED_PUBLIC` (run against the public Render/Vercel deployment), `IMPLEMENTED` (code exists, not exercised) and `NOT_VERIFIED`. The full table is `docs/RELEASE_VERIFICATION_MATRIX.md`.
+**This section supersedes the "Evidence summary" (21.3) and "Not verified" (21.4) rows that mention the Render backend and the agent.** Everything below was done in the latest round; the evidence labels are `TESTED_LOCAL`, `TESTED_PUBLIC` (run against the public Render/Vercel deployment), `IMPLEMENTED` (code exists, not exercised) and `NOT_VERIFIED`.
 
 ### 22.1 Voice-first command centre (new)
 * **Read-only overview questions.** The assistant can now answer "show me all fault reports so far", "only the unresolved ones", "how many work orders", "pending approvals" without running the 40–90 s agent workflow. A new gateway tool `show_overview {topic: fault_reports | work_orders | approvals, unresolved?}` (`services/voice/gateway.py`, `read_queries.py`) reads backend aggregates, builds the spoken sentence from the structured numbers (never from the model) and emits two new WebSocket frames.
@@ -1879,7 +1879,7 @@ The `GEMINI_API_KEY` in this project is a Vertex AI express-mode key tied to a s
 * **Branding:** FactoryVerse by Team VOXELNEX across the site, layout seed, README and API title.
 * **Interface languages:** English, Hindi, Kannada, Tamil, Telugu, Marathi (section 20). Unreviewed by native speakers; voice language remains English-India, Kannada-English, Hindi-English (the last two "validation pending").
 * **Dev quality:** Vite WebSocket proxy no longer prints noise on tab close.
-* **Documentation:** sections 18–22 of this file, `RELEASE_VERIFICATION_MATRIX.md`, `VOICE_TEST_REPORT.md`, the API contract section.
+* **Documentation:** sections 18–22 of this file, `VOICE_TEST_REPORT.md`, the API contract section.
 
 ### 22.6 Test counts (this machine)
 Frontend 206 passed (`tsc` clean); services 126 passed; backend summary tests 3 passed; earlier full backend run 183 passed. Browser run of the overview flow against the local stack succeeded (page navigation, card, follow-up). Public Render health, Vercel front end (200) and authenticated list/summary endpoints returned 200.

@@ -107,7 +107,7 @@ describe('pcm16', () => {
     expect(f.push(new Int16Array(200)).length).toBe(1);
     expect(f.drain()?.length).toBe(60);
     expect(f.drain()).toBeNull();
-    expect(() => new PcmFramer(100)).toThrow();
+    expect(() => new PcmFramer(100)).toThrow('frameMs');
   });
 
   it('level meter maps silence to 0 and full scale to ~1', () => {
@@ -118,6 +118,7 @@ describe('pcm16', () => {
 
 describe('reconnect backoff', () => {
   it('backs off exponentially with a cap', () => {
-    expect([1, 2, 3, 4, 10].map(backoffMs)).toEqual([500, 1000, 2000, 4000, 10000]);
+    expect([1, 2, 3, 4, 10].map((n) => backoffMs(n, () => 1))).toEqual([500, 1000, 2000, 4000, 10000]);
+    expect(backoffMs(1, () => 0)).toBe(375); // jitter only ever shortens the wait
   });
 });

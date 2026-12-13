@@ -1,7 +1,7 @@
 """SECURITY: knowledge-document upload hardening (malformed/oversized files, zip bombs, traversal, unsafe content).
 
-Tests marked `xfail` document a known gap that belongs to another session (see docs/security/SECURITY_FINDINGS.md);
-they are non-strict, so they turn into XPASS the moment the owner fixes the gap.
+Limits covered: zip entry count / uncompressed size / ratio, PDF page cap, paragraph cap, extraction time budget,
+sopCode path characters.
 """
 from __future__ import annotations
 
@@ -199,8 +199,6 @@ def test_xml_entity_expansion_docx_does_not_crash(client, sup, storage, created)
 
 
 # ── archive bombs and parser limits ────────────────────────────
-@pytest.mark.xfail(reason="FINDING SEC-04: DOCX uncompressed size / entry count are not limited (knowledge/documents.py, "
-                          "owner: Session B)", strict=False)
 def test_docx_zip_bomb_rejected_or_failed(client, sup, storage, created):
     data = _real_docx(extra_paras=15_000)
     assert len(data) < 60_000
@@ -214,7 +212,6 @@ def test_docx_zip_bomb_rejected_or_failed(client, sup, storage, created):
         assert r.status_code in (400, 413, 415)
 
 
-@pytest.mark.xfail(reason="FINDING SEC-04: archive entry count is not limited (owner: Session B)", strict=False)
 def test_docx_with_many_entries_rejected(client, sup, storage, created):
     data = _real_docx(extra_entries=8_000)
     r = _up(client, sup, "many.docx", data, {"sopCode": "SEC-MANY"}, created)
@@ -265,11 +262,49 @@ def test_malicious_metadata_cannot_inject_headers_or_paths(client, sup, storage,
         assert r.status_code in (400, 422)
 
 
-@pytest.mark.xfail(reason="FINDING SEC-07: sopCode accepts '/' and '..' (stored and echoed in the download filename; "
-                          "the header itself is safely encoded). Owner: Session B", strict=False)
-def test_sop_code_rejects_path_characters(client, sup, storage, created):
-    r = _up(client, sup, "p.md", MD.format(n=7).encode(), {"sopCode": "../../x"}, created)
-    assert r.status_code in (400, 422)
+@pytest.mark.parametrize("code", ["../../x", "a/b", "a\\b", "x..y", "bad\x07code", "line\nbreak"])
+def test_sop_code_rejects_path_characters(client, sup, storage, created, code):
+    r = _up(client, sup, "p.md", MD.format(n=7).encode(), {"sopCode": code}, created)
+    assert r.status_code == 400 and r.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert _files(storage) == []
+
+
+def test_sop_code_accepts_seed_style_codes(client, sup, storage, created):
+    r = _up(client, sup, "p.md", MD.format(n=8).encode(), {"sopCode": "SOP-HYD-003.A_1"}, created)
+    assert r.status_code == 201
+
+
+def test_extraction_time_budget_is_enforced(monkeypatch):
+    from app.services.knowledge import extract as ex
+
+    monkeypatch.setattr(ex, "EXTRACT_TIME_BUDGET_SECONDS", -1.0)
+    with pytest.raises(ex.ExtractionError, match="time budget"):
+        ex.extract("a.md", b"## Scope\ntext\n")
+    with pytest.raises(ex.ExtractionError, match="time budget"):
+        ex.extract("a.docx", _real_docx())
+
+
+def test_extraction_paragraph_cap_is_enforced(monkeypatch):
+    from app.services.knowledge import extract as ex
+
+    monkeypatch.setattr(ex, "MAX_PARAGRAPHS", 2)
+    with pytest.raises(ex.ExtractionError, match="paragraphs"):
+        ex.extract("a.md", b"## Scope\n- a\n- b\n- c\n")
+
+
+def test_pdf_page_cap_is_enforced(monkeypatch):
+    from app.services.knowledge import extract as ex
+
+    monkeypatch.setattr(ex, "MAX_PDF_PAGES", 0)
+    from pypdf import PdfWriter
+
+    w = PdfWriter()
+    w.add_blank_page(width=10, height=10)
+    buf = io.BytesIO()
+    w.write(buf)
+    pdf = buf.getvalue()
+    with pytest.raises(ex.ExtractionError, match="the limit is"):
+        ex.extract_pdf(pdf)
 
 
 def test_duplicate_upload_is_409_and_stores_once(client, sup, storage, created):

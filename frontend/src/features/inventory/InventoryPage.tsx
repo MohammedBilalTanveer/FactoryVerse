@@ -155,7 +155,7 @@ export function InventoryPage() {
             {parts.isError && <ErrorState className="m-3" error={parts.error} onRetry={() => void parts.refetch()} />}
             {parts.data && rows.length === 0 && <EmptyState icon={<IconBox size={22} />} title="No parts match" body="Try a part number, a machine type or a fault keyword." />}
             {rows.length > 0 && (
-              <table className="w-full border-collapse text-[14px]">
+              <table className="w-full border-collapse text-[14px]" aria-label="Parts">
                 <thead className="sticky top-0">
                   <tr className="border-b border-graphite-700">
                     <th className={clsx(thClass)}>Part</th>
@@ -171,7 +171,7 @@ export function InventoryPage() {
                     <tr
                       key={p.partNumber}
                       onClick={() => setSelected(p.partNumber)}
-                      aria-selected={p.partNumber === selected}
+                      aria-current={p.partNumber === selected ? 'true' : undefined}
                       className={rowClass(p.partNumber === selected)}
                     >
                       <td className="px-3 py-3">

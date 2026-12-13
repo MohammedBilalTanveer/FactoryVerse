@@ -2,7 +2,6 @@
 against the in-memory fake backend, plus the /ws/voice router over a real Starlette WebSocket."""
 from __future__ import annotations
 
-import asyncio
 import json
 
 import httpx
@@ -11,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from services.voice import router as voice_router_module
-from services.voice.gateway import OFFLINE_PREFIX
+from services.voice.session import OFFLINE_PREFIX
 
 from .conftest import build_gateway, make_settings
 from .fakes import SUPERVISOR_TOKEN, WORKER_TOKEN, FakeBackend, wait_until

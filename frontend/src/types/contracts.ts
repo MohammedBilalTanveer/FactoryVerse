@@ -732,6 +732,7 @@ export interface VoiceContext {
 }
 
 export type VoiceClientMessage =
+  | { type: 'auth'; token: string } // first frame on the socket
   | { type: 'session.start'; language: VoiceLanguage; context: VoiceContext; inputSampleRate: 16000 }
   | { type: 'audio.stream_end' }
   | { type: 'text.input'; text: string }

@@ -1,6 +1,6 @@
 /** Shared UI primitives: layered surfaces, soft shadows, 8px radii. */
 import { clsx } from 'clsx';
-import { forwardRef, type KeyboardEvent as ReactKeyboardEvent, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { Children, cloneElement, forwardRef, isValidElement, useId, type KeyboardEvent as ReactKeyboardEvent, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { isApiError } from '@/services/apiClient';
 import { TONE_BG, TONE_BORDER, TONE_TEXT, type Tone } from '@/utils/status';
 import { IconAlert, IconInfo, IconRefresh, IconSpinner } from './icons';
@@ -17,8 +17,8 @@ const VARIANT: Record<Variant, string> = {
   primary: 'bg-accent-400 text-graphite-950 border-accent-400 shadow-sm shadow-accent-600/20 hover:bg-accent-500 disabled:bg-graphite-700 disabled:border-graphite-600 disabled:text-graphite-400',
   secondary: 'bg-graphite-800 text-graphite-100 border-graphite-600 shadow-sm shadow-black/20 hover:bg-graphite-700 hover:border-graphite-500 disabled:text-graphite-400',
   ghost: 'bg-transparent text-graphite-200 border-transparent hover:bg-graphite-800 disabled:text-graphite-400',
-  danger: 'bg-graphite-800 text-status-crit border-status-crit/60 hover:bg-status-crit/15 disabled:text-graphite-400 disabled:border-graphite-600',
-  success: 'bg-status-ok/15 text-status-ok border-status-ok/60 hover:bg-status-ok/25 disabled:text-graphite-400 disabled:border-graphite-600 disabled:bg-graphite-800',
+  danger: 'bg-graphite-800 text-status-crit border-status-crit/60 hover:border-status-crit hover:bg-graphite-850 disabled:text-graphite-400 disabled:border-graphite-600',
+  success: 'bg-status-ok/15 text-status-ok border-status-ok/60 hover:border-status-ok disabled:text-graphite-400 disabled:border-graphite-600 disabled:bg-graphite-800',
 };
 const SIZE: Record<Size, string> = {
   sm: 'h-8 px-3 text-[13px] gap-1.5',
@@ -257,14 +257,41 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   );
 });
 
-export function Field({ label, htmlFor, hint, children, className }: { label: string; htmlFor?: string; hint?: ReactNode; children: ReactNode; className?: string }) {
+/**
+ * Label + control + hint/error. The hint and error text are tied to the control with aria-describedby, and an
+ * error also sets aria-invalid, so a screen reader reads them when the field gets focus.
+ */
+export function Field({ label, htmlFor, hint, error, children, className }: { label: string; htmlFor?: string; hint?: ReactNode; error?: ReactNode; children: ReactNode; className?: string }) {
+  const uid = useId();
+  const hintId = `${uid}-hint`;
+  const errorId = `${uid}-error`;
+  const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ');
+  const only = Children.count(children) === 1 ? Children.toArray(children)[0] : null;
+  // Only a single control can take the attributes; a wrapper with several children keeps its own.
+  type ControlProps = { 'aria-describedby'?: string; 'aria-invalid'?: boolean };
+  let control: ReactNode = children;
+  if (describedBy && isValidElement<ControlProps>(only) && (typeof only.type !== 'string' || ['input', 'select', 'textarea'].includes(only.type))) {
+    control = cloneElement(only, {
+      'aria-describedby': [only.props['aria-describedby'], describedBy].filter(Boolean).join(' '),
+      ...(error ? { 'aria-invalid': true } : {}),
+    });
+  }
   return (
     <div className={clsx('flex flex-col gap-1', className)}>
       <label htmlFor={htmlFor} className="text-[12px] font-medium text-graphite-300">
         {label}
       </label>
-      {children}
-      {hint && <div className="text-[12px] text-graphite-400">{hint}</div>}
+      {control}
+      {hint && (
+        <div id={hintId} className="text-[12px] text-graphite-400">
+          {hint}
+        </div>
+      )}
+      {error && (
+        <div id={errorId} role="alert" className="text-[12px] text-status-crit">
+          {error}
+        </div>
+      )}
     </div>
   );
 }

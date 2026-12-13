@@ -92,11 +92,12 @@ describe('candidate navigation graph', () => {
     const applied = applySuggestion(d, sug);
     // no proposed walk edge goes through the solid wall
     const byId = new Map(navNodes(applied).map((n) => [n.id, n]));
-    for (const e of navEdges(applied)) {
+    const blocked = navEdges(applied).filter((e) => {
       const a = byId.get(e.from)!;
       const b = byId.get(e.to)!;
-      if (a.floorId && a.floorId === b.floorId) expect(blockingWalls(applied, a.floorId, [a.position.x, a.position.z], [b.position.x, b.position.z])).toEqual([]);
-    }
+      return a.floorId && a.floorId === b.floorId && blockingWalls(applied, a.floorId, [a.position.x, a.position.z], [b.position.x, b.position.z]).length > 0;
+    });
+    expect(blocked).toEqual([]);
     // landing on F0 joins the network of room R1, the F1 landing joins R3
     expect(pairs).toEqual(expect.arrayContaining(['ST__F0->ROOM_R1', 'ST__F1->ROOM_R3']));
     const again = suggestNavigation(applied, 'B');

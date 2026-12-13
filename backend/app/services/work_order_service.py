@@ -16,7 +16,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app import schemas as S
 from app.core.enums import TERMINAL_WO_STATUSES
@@ -169,7 +169,7 @@ def _validated_citations(db: Session, citations: list[dict] | None) -> list[dict
     for c in citations or []:
         try:
             cit = S.CitationOut.model_validate(c)
-        except Exception:  # noqa: BLE001 - malformed citation objects are dropped, never trusted
+        except ValueError:  # pydantic ValidationError: malformed citation objects are dropped, never trusted
             continue
         doc = approved_document(db, cit.sop_code)
         if doc is None or doc.version != cit.version:
@@ -256,10 +256,10 @@ def propose(db: Session, ctx: ActionContext, body: S.ProposalIn) -> tuple[WorkOr
         with db.begin_nested():
             db.add(wo)
             db.flush()
-    except IntegrityError:
+    except IntegrityError as exc:
         existing = _open_for(db, asset.asset_id, body.fault_category)
         if existing is not None:
-            raise _duplicate(db, existing)
+            raise _duplicate(db, existing) from exc
         raise
     write_audit(db, ctx, "work_order", str(wo.id), "work_order.proposed", {"status": "DRAFT"},
                 _snap(wo) | {"requestNumber": wo.request_number, "priority": wo.priority,
@@ -554,9 +554,14 @@ def progress(db: Session, ctx: ActionContext, wo_id: str, status: str, notes: st
 
 
 # ───────────── reads ─────────────
+# every user/asset the serializer touches, loaded with the list query instead of one lazy load per row
+WO_LIST_LOADS = (joinedload(WorkOrder.asset), joinedload(WorkOrder.created_by), joinedload(WorkOrder.confirmed_by),
+                 joinedload(WorkOrder.approved_by), joinedload(WorkOrder.rejected_by))
+
+
 def list_work_orders(db: Session, ctx: ActionContext, status: str | None, asset_id: str | None, mine: bool,
                      limit: int, offset: int) -> list[WorkOrder]:
-    q = select(WorkOrder)
+    q = select(WorkOrder).options(*WO_LIST_LOADS)
     if status:
         statuses = [s.strip().upper() for s in status.split(",") if s.strip()]
         q = q.where(WorkOrder.status.in_(statuses))
@@ -593,10 +598,12 @@ def _timeline_entry(a: AuditLog) -> dict:
 
 
 def pending_approvals(db: Session) -> list[WorkOrder]:
-    return list(db.execute(select(WorkOrder).where(WorkOrder.status == "PENDING_SUPERVISOR_APPROVAL")
+    return list(db.execute(select(WorkOrder).options(*WO_LIST_LOADS).where(WorkOrder.status == "PENDING_SUPERVISOR_APPROVAL")
                            .order_by(WorkOrder.confirmed_at.asc().nulls_last(), WorkOrder.created_at.asc())).scalars())
 
 
 def approval_history(db: Session, limit: int) -> list[SupervisorApproval]:
-    return list(db.execute(select(SupervisorApproval).order_by(SupervisorApproval.created_at.desc())
+    return list(db.execute(select(SupervisorApproval).options(joinedload(SupervisorApproval.approver),
+                                                              joinedload(SupervisorApproval.work_order))
+                           .order_by(SupervisorApproval.created_at.desc())
                            .limit(max(1, min(limit, 200)))).scalars())

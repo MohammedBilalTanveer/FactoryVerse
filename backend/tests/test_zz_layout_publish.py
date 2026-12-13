@@ -10,7 +10,12 @@ import json
 from pathlib import Path
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
+
+from app.models import Floor, Site, User
+from app.services.layout.apply import apply_document
+from app.services.layout.document import build_document
+from app.services.layout.validation import plan_approach_nodes
 
 BASE = "/api/admin/factory/layout"
 BASELINE = json.loads((Path(__file__).parent / "data" / "baseline_routes.json").read_text())
@@ -80,6 +85,20 @@ def first_floor(doc: dict) -> dict:
 def admin_h(client):
     r = client.post("/api/auth/demo-login", json={"username": "admin.vikram"})
     return {"Authorization": f"Bearer {r.json()['accessToken']}"}
+
+
+def test_two_floors_can_swap_their_numbers(db_session):
+    """floor_number is unique per building, so a swap must not collide half-way. Nothing is committed here."""
+    site = db_session.execute(select(Site)).scalars().one()
+    user_id = db_session.execute(select(User.id)).scalars().first()
+    doc = first_floor(build_document(db_session))
+    apply_document(db_session, user_id, site, plan_approach_nodes(doc)[0])
+    ground, first = (next(f for f in doc["floors"] if f["id"] == fid) for fid in (GF, F1))
+    ground["floorNumber"], first["floorNumber"] = 1, 0
+    apply_document(db_session, user_id, site, plan_approach_nodes(doc)[0])
+    db_session.expire_all()
+    assert (db_session.get(Floor, GF).floor_number, db_session.get(Floor, F1).floor_number) == (1, 0)
+    db_session.rollback()
 
 
 def test_full_publish_route_rollback(client, auth, admin_h, db_session):

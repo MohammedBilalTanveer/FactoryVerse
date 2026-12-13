@@ -13,12 +13,12 @@ The axe scan (`frontend/e2e/accessibility.e2e.ts`) is only the automated part. R
 ## Screen reader (NVDA + Firefox/Chrome, or VoiceOver)
 - [ ] Page titles and landmarks (`main`, `nav`, `header`) announced; headings in order.
 - [ ] Work-order status changes and agent replies are announced through live regions without stealing focus.
-- [ ] Buttons have accessible names that contain their visible text (open finding: Knowledge SOP buttons, see ACCESSIBILITY_REPORT).
+- [ ] Buttons have accessible names that contain their visible text.
 - [ ] Tables/lists in Approvals, Inventory, Audit have headers and sensible reading order.
 
 ## Visual
 - [ ] 200 % zoom and 400 % reflow (320 px wide): no loss of content or function.
-- [ ] Contrast ≥ 4.5:1 for text, 3:1 for UI components (open findings: three `color-contrast` cases).
+- [ ] Contrast ≥ 4.5:1 for text, 3:1 for UI components.
 - [ ] `prefers-reduced-motion`: floor changes and route guidance remain understandable without animation.
 - [ ] Information is never conveyed by colour alone (status chips carry text).
 

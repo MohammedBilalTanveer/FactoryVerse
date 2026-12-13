@@ -19,6 +19,8 @@ import { useFactoryStore } from '@/store/factoryStore';
 import { useAuthStore } from '@/store/authStore';
 import { Button } from '@/components/ui/primitives';
 import { IconClipboard } from '@/components/ui/icons';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
+import { RouteAnnouncer } from './RouteAnnouncer';
 import { TopBar } from './TopBar';
 
 /** Off the world page, a pending proposal is surfaced as a compact prompt above the voice dock. */
@@ -53,6 +55,7 @@ function PendingProposalPrompt() {
 export function AppShell() {
   useFactoryEvents();
   const token = useAuthStore((s) => s.token);
+  const { pathname } = useLocation();
   // Summary cards belong to the identity that asked; drop them on sign-out / account switch.
   useEffect(() => () => useSummaryStore.getState().reset(), [token]);
   return (
@@ -65,9 +68,11 @@ export function AppShell() {
         >
           Skip to content
         </a>
+        <RouteAnnouncer />
         <TopBar />
-        <main id="main" className="relative min-h-0 flex-1">
-          <Suspense fallback={<div className="p-6 text-[13px] text-graphite-400" role="status">Loading…</div>}>
+        <main id="main" tabIndex={-1} className="relative min-h-0 flex-1 focus:outline-none">
+          <ErrorBoundary resetKey={pathname}>
+          <Suspense fallback={<div className="p-6 text-[13px] text-graphite-400" role="status" aria-busy="true">Loading…</div>}>
           <Routes>
             <Route path="/" element={<FactoryWorldPage />} />
             <Route path="/assets/:assetId" element={<FactoryWorldPage />} />
@@ -80,6 +85,7 @@ export function AppShell() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           </Suspense>
+          </ErrorBoundary>
         </main>
         <VoiceDock />
         <AssistantSummaryCard />

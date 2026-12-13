@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.security import hash_password, verify_password
-from app.core.timeutil import parse_dt, utcnow
+from app.core.timeutil import parse_dt
 from app.models import (
     Asset,
     AssetAlias,

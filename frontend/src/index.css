@@ -18,7 +18,7 @@
   --color-graphite-800: #1b212b;
   --color-graphite-700: #262e3a;
   --color-graphite-600: #343e4d;
-  --color-graphite-500: #7a8699;
+  --color-graphite-500: #8896a9;
   --color-graphite-400: #9aa6b8;
   --color-graphite-300: #b4bfcd;
   --color-graphite-200: #c3cad4;
@@ -87,6 +87,13 @@ body {
 
 table {
   font-variant-numeric: tabular-nums;
+}
+
+/* A bare checkbox is 13px; its label is the real click target and must be at least 24px tall (WCAG 2.5.8). */
+label:has(> input[type="checkbox"]),
+label:has(> input[type="radio"]) {
+  min-height: 24px;
+  align-items: center;
 }
 
 /* Glassy translucent surface for panels floating over the 3D canvas. */

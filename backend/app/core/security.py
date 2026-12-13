@@ -16,7 +16,6 @@ from datetime import timedelta
 
 import jwt
 from fastapi import Depends, Request
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings

@@ -9,7 +9,7 @@ const MODES: FloorViewMode[] = ['NORMAL', 'CUTAWAY', 'EXPLODED'];
 const chip = (on: boolean) =>
   clsx(
     'rounded px-2 py-0.5 text-[12px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400',
-    on ? 'bg-accent-500/20 text-accent-300' : 'text-graphite-300 hover:text-graphite-100',
+    on ? 'bg-accent-500/20 text-accent-400' : 'text-graphite-300 hover:text-graphite-100',
   );
 
 /** Building with the most floors (the one the selector controls by default). */

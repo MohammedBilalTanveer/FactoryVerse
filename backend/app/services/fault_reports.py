@@ -5,8 +5,8 @@ import re
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import and_, case, exists, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, exists, func, or_, select
+from sqlalchemy.orm import Session, joinedload
 
 from app import schemas as S
 from app.core.enums import TERMINAL_WO_STATUSES
@@ -102,7 +102,8 @@ def _filters(q, asset_id: str | None, status: str | None, unresolved: bool | Non
 
 def list_reports(db: Session, asset_id: str | None, status: str | None, limit: int, offset: int,
                  unresolved: bool | None = None) -> list[FaultReport]:
-    q = _filters(select(FaultReport), asset_id, status, unresolved)
+    q = _filters(select(FaultReport).options(joinedload(FaultReport.asset), joinedload(FaultReport.reported_by)),
+                 asset_id, status, unresolved)
     return list(db.execute(q.order_by(FaultReport.created_at.desc()).limit(limit).offset(offset)).scalars())
 
 

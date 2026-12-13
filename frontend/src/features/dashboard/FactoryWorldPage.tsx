@@ -9,6 +9,8 @@ import { FactoryMinimap } from '@/features/spatial/FactoryMinimap';
 import { FloorSelector } from '@/features/spatial/FloorSelector';
 import { SpatialAnnouncer, SpatialNavigator } from '@/features/spatial/SpatialNavigator';
 import { isMultiFloor } from '@/scene/utils/floors';
+import { isWebGLAvailable } from '@/scene/utils/webgl';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { buildSpatialIndex } from '@/store/spatial';
 import { loadFactoryWorld } from './loadFactoryWorld';
 
@@ -49,6 +51,25 @@ function RequestPanel() {
           useFactoryStore.getState().setDrawerTab('asset');
         }}
       />
+    </div>
+  );
+}
+
+/** Shown in place of the 3D view when WebGL is unavailable or the 3D code failed. The lists beside it keep working. */
+function WorldUnavailable({ reason, onRetry }: { reason: 'no-webgl' | 'failed'; onRetry?: () => void }) {
+  return (
+    <div className="flex h-full items-center justify-center bg-graphite-950 p-6">
+      <div role="status" className="max-w-md rounded-xl border border-graphite-700 bg-graphite-900 p-5 text-center">
+        <p className="text-[15px] font-semibold text-graphite-100">3D view unavailable</p>
+        <p className="mt-1 text-[13px] text-graphite-300">
+          {reason === 'no-webgl' ? 'This browser or device cannot run WebGL, which the 3D view needs.' : 'The 3D view could not start.'} Use the Asset Explorer and the Floors &amp; rooms list to find machines, read their status and open their details.
+        </p>
+        {onRetry && (
+          <button type="button" onClick={onRetry} className={clsx('mt-3 rounded-lg border border-graphite-600 bg-graphite-800 px-3 py-1.5 text-[13px] font-medium text-graphite-100 hover:bg-graphite-700', focusRing)}>
+            Reload page
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -130,6 +151,8 @@ export function FactoryWorldPage() {
   // Download the 3-D chunk while the layout and asset requests are in flight, not after they return.
   const [engineLoaded, setEngineLoaded] = useState(false);
   const [worldReady, setWorldReady] = useState(false);
+  const [webgl] = useState(isWebGLAvailable);
+  const [worldFailed, setWorldFailed] = useState(false);
   useEffect(() => {
     let live = true;
     // a failed download is reported by React.lazy below
@@ -237,7 +260,7 @@ export function FactoryWorldPage() {
     );
   }
   const panelOpenRight = drawerOpen && (!!selectedAssetId || hasProposal);
-  const stage: WorldLoadStage = !layout.data || !assets.data ? 'layout' : !engineLoaded ? 'engine' : worldReady ? 'done' : 'scene';
+  const stage: WorldLoadStage = !layout.data || !assets.data ? 'layout' : !engineLoaded ? 'engine' : worldReady || !webgl || worldFailed ? 'done' : 'scene';
   // same key in both returns below: the loading screen carries on when the data arrives instead of starting over
   const loader = (
     <WorldLoader
@@ -249,12 +272,28 @@ export function FactoryWorldPage() {
       className={clsx(leftOpen && 'lg:left-[316px]', panelOpenRight && 'lg:right-[372px] 2xl:right-[412px]')}
     />
   );
-  if (!layout.data || !assets.data) return <div className="relative h-full overflow-hidden">{loader}</div>;
+  if (!layout.data || !assets.data) {
+    return (
+      <div className="relative h-full overflow-hidden" aria-busy="true">
+        <h1 className="sr-only">Factory World</h1>
+        {loader}
+      </div>
+    );
+  }
 
   return (
     <div className="relative h-full overflow-hidden">
+      <h1 className="sr-only">Factory World</h1>
       <SpatialAnnouncer />
       <div className="absolute inset-0 isolate">
+        {!webgl ? (
+          <WorldUnavailable reason="no-webgl" />
+        ) : (
+        <ErrorBoundary
+          onError={() => setWorldFailed(true)}
+          // a failed lazy chunk stays failed until the page reloads, so retrying means reloading
+          fallback={() => <WorldUnavailable reason="failed" onRetry={() => window.location.reload()} />}
+        >
         <Suspense fallback={null}>
           <LiveFactoryWorld
             onReady={onWorldReady}
@@ -277,6 +316,8 @@ export function FactoryWorldPage() {
             onPerformanceSample={(s) => useFactoryStore.getState().setPerformance(s)}
           />
         </Suspense>
+        </ErrorBoundary>
+        )}
       </div>
       {loader}
 

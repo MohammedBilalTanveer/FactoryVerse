@@ -3,7 +3,6 @@ path handling, re-ingestion and interrupted-ingestion recovery. Real PostgreSQL;
 from __future__ import annotations
 
 import io
-import json
 import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path

@@ -102,6 +102,29 @@ function ShaderWarmup({ onReady, offscreen }: { onReady: () => void; offscreen: 
   return null;
 }
 
+/**
+ * The GPU can drop the WebGL context (driver reset, too many contexts, sleep). Cancelling the event lets the
+ * browser restore it, and three.js then re-uploads its resources; meanwhile the page shows a status message.
+ */
+function ContextWatcher({ onChange }: { onChange: (lost: boolean) => void }) {
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    const el = gl.domElement;
+    const lost = (e: Event) => {
+      e.preventDefault();
+      onChange(true);
+    };
+    const restored = () => onChange(false);
+    el.addEventListener('webglcontextlost', lost);
+    el.addEventListener('webglcontextrestored', restored);
+    return () => {
+      el.removeEventListener('webglcontextlost', lost);
+      el.removeEventListener('webglcontextrestored', restored);
+    };
+  }, [gl, onChange]);
+  return null;
+}
+
 /** Reports readiness after a few drawn frames: the first one only queues the GPU work, so the canvas is still blank. */
 function FirstFrames({ onReady }: { onReady: () => void }) {
   const left = useRef(4);
@@ -156,6 +179,7 @@ export function FactoryWorld(props: FactoryWorldProps & FactoryWorldExtras) {
   // No frames until the shaders are compiled (see ShaderWarmup); the overlay below shows progress meanwhile.
   const [shadersReady, setShadersReady] = useState(false);
   const onShadersReady = useCallback(() => setShadersReady(true), []);
+  const [contextLost, setContextLost] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
   const [pulseUntil, setPulseUntil] = useState<{ id: string | null; t: number }>({ id: null, t: 0 });
   const objects = useRef(new Map<string, THREE.Object3D>());
@@ -305,6 +329,7 @@ export function FactoryWorld(props: FactoryWorldProps & FactoryWorldExtras) {
           onLeg={onLeg}
         />
         {props.showLabels !== false && <LabelProjector quality={level} />}
+        <ContextWatcher onChange={setContextLost} />
         <PerfReporter quality={level} onSample={props.onPerformanceSample} />
         <Effects level={level} outlined={outlined} />
         {shadersReady && <FirstFrames onReady={onFirstFrames} />}
@@ -313,6 +338,11 @@ export function FactoryWorld(props: FactoryWorldProps & FactoryWorldExtras) {
       {!shadersReady && !props.onReady && (
         <div role="status" className="absolute inset-0 flex items-center justify-center bg-graphite-950/60 text-sm text-graphite-300">
           Preparing 3D view…
+        </div>
+      )}
+      {contextLost && (
+        <div role="status" className="absolute inset-0 flex items-center justify-center bg-graphite-950/70 text-sm text-graphite-200">
+          The graphics context was lost. Restoring the 3D view… The asset list and floor list still work.
         </div>
       )}
       {props.showLabels !== false && <LabelLayerDom store={labels} />}

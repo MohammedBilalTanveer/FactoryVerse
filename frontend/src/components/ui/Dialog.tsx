@@ -14,6 +14,9 @@ export interface DialogProps {
   width?: 'sm' | 'md' | 'lg';
 }
 
+/** Open dialogs, oldest first. Only the top one reacts to Escape and Tab, so a confirm opened over another dialog closes alone. */
+const openDialogs: symbol[] = [];
+
 /** Modal dialog with Escape-to-close, focus capture and focus restore. */
 export function Dialog({ open, onClose, title, description, children, footer, width = 'md' }: DialogProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -26,9 +29,12 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
     const node = ref.current;
+    const me = Symbol('dialog');
+    openDialogs.push(me);
     const first = node?.querySelector<HTMLElement>('[data-autofocus], input, textarea, select, button:not([aria-label="Close dialog"])');
     (first ?? node)?.focus();
     const onKey = (e: KeyboardEvent) => {
+      if (openDialogs[openDialogs.length - 1] !== me) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
         onCloseRef.current();
@@ -50,7 +56,11 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
     document.addEventListener('keydown', onKey, true);
     return () => {
       document.removeEventListener('keydown', onKey, true);
-      previous?.focus?.();
+      const at = openDialogs.indexOf(me);
+      if (at >= 0) openDialogs.splice(at, 1);
+      // the opener may have unmounted (for example a row that was just deleted): fall back to the page
+      if (previous && previous.isConnected) previous.focus();
+      else document.getElementById('main')?.focus({ preventScroll: true });
     };
   }, [open]);
 

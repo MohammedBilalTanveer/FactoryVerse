@@ -43,6 +43,8 @@ export class PcmPlayer {
   private pending: ArrayBuffer[] = [];
   private firstPlaybackPending = false;
   private active = false;
+  /** Bumped when the source is detached: a port still waiting for the worklet to load is then dropped. */
+  private sourceEpoch = 0;
   private readonly opts: Required<PcmPlayerOptions>;
   readonly stats: PlaybackStats = { underruns: 0, gapMs: 0, prerollMs: 0 };
   /** Called (browser clock, ms) when the first chunk after `armFirstPlayback()` becomes audible. */
@@ -124,15 +126,16 @@ export class PcmPlayer {
   /**
    * A MessagePort whose messages (PCM16 bytes, `{ type: 'flush' }`) go straight to the worklet.
    * Hand it to the voice-socket worker. Messages sent before the worklet has loaded are queued by
-   * the channel and delivered once it is running.
+   * the channel and delivered once it is running. A new port replaces the previous one.
    */
   createSourcePort(): MessagePort | null {
     if (typeof MessageChannel === 'undefined' || typeof AudioContext === 'undefined') return null;
     this.ensure();
     const { port1, port2 } = new MessageChannel();
     const loading = this.loading;
+    const epoch = ++this.sourceEpoch;
     void loading?.then(() => {
-      if (this.node && this.loading === loading) this.node.port.postMessage({ type: 'port', port: port1 }, [port1]);
+      if (this.node && this.loading === loading && this.sourceEpoch === epoch) this.node.port.postMessage({ type: 'port', port: port1 }, [port1]);
       else port1.close();
     });
     return port2;
@@ -164,8 +167,16 @@ export class PcmPlayer {
     this.node?.port.postMessage({ type: 'flush' });
   }
 
+  /** End of a session: drop all audio and ignore whatever its socket still has in flight. */
+  detachSource(): void {
+    this.sourceEpoch += 1;
+    this.pending = [];
+    this.active = false;
+    this.node?.port.postMessage({ type: 'detach' });
+  }
+
   async close(): Promise<void> {
-    this.flush();
+    this.detachSource();
     this.node?.disconnect();
     this.node = null;
     if (this.ctx && this.ctx.state !== 'closed') await this.ctx.close().catch(() => undefined);

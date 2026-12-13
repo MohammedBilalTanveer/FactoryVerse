@@ -321,4 +321,34 @@ describe('playback worklet processor', () => {
     proc.process([], [after]);
     expect(Math.abs(after[0][BLOCK - 1])).toBeLessThan(0.01);
   });
+  it('plays one source at a time: audio of a replaced or detached source never reaches the ring', () => {
+    const { registered } = loadWorklet(24000);
+    const proc = new registered.cls!({ processorOptions: { srcRate: 24000, prerollMs: 0 } });
+    const source = () => ({ onmessage: null as ((e: { data: unknown }) => void) | null, close: vi.fn() });
+    const speech = () => {
+      const view = new DataView(new ArrayBuffer(2 * 1000));
+      for (let i = 0; i < 1000; i++) view.setInt16(i * 2, 8192, true);
+      return view.buffer;
+    };
+    const peak = () => {
+      const out = [new Float32Array(BLOCK)];
+      proc.process([], [out]);
+      return Math.max(...out[0].map(Math.abs));
+    };
+    const old = source();
+    const current = source();
+    proc.port.onmessage!({ data: { type: 'port', port: old } });
+    expect(old.onmessage).toBeTypeOf('function');
+    proc.port.onmessage!({ data: { type: 'port', port: current } });
+    expect(old.close).toHaveBeenCalled();
+    expect(old.onmessage).toBeNull();
+    expect(peak()).toBe(0);
+    current.onmessage!({ data: speech() });
+    expect(peak()).toBe(0.25);
+
+    proc.port.onmessage!({ data: { type: 'detach' } }); // end of the session, mid-sentence
+    expect(current.close).toHaveBeenCalled();
+    expect(current.onmessage).toBeNull();
+    expect(peak()).toBe(0);
+  });
 });

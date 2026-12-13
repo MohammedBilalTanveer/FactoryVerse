@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import re
 from pathlib import Path
 
 import yaml
@@ -64,6 +63,8 @@ def ingest_directory(db: Session, directory: Path = SOP_DIR) -> dict:
                                                       MaintenanceSop.version == meta["version"])).scalar_one_or_none()
         stats["documents"] += 1
         if sop is not None and sop.content_hash == digest:
+            if sop.ingestion_status == "PENDING" and sop.chunks:
+                sop.ingestion_status = "SUCCEEDED"  # seeded before the status was recorded
             stats["chunks"] += len(sop.chunks)
             continue
         if sop is None:
@@ -77,6 +78,7 @@ def ingest_directory(db: Session, directory: Path = SOP_DIR) -> dict:
         sop.source_path = f"data/sops/{path.name}"
         sop.content_hash = digest
         sop.chunks.clear()
+        sop.ingestion_status = "SUCCEEDED"  # parsed right here; only uploads are processed later
         db.flush()
         for i, c in enumerate(chunk_body(body)):
             sop.chunks.append(SopChunk(chunk_index=i, **chunk_orm_kwargs(c)))

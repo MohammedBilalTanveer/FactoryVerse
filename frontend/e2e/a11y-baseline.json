@@ -7,7 +7,7 @@
   },
   "maintenance": {
     "critical": 0,
-    "serious": 1,
+    "serious": 0,
     "moderate": 0,
     "minor": 0
   },
@@ -25,7 +25,7 @@
   },
   "knowledge": {
     "critical": 0,
-    "serious": 2,
+    "serious": 0,
     "moderate": 0,
     "minor": 0
   },
@@ -37,7 +37,7 @@
   },
   "configuration": {
     "critical": 0,
-    "serious": 1,
+    "serious": 0,
     "moderate": 0,
     "minor": 0
   }

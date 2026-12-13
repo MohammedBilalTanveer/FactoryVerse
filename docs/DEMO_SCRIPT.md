@@ -1,4 +1,23 @@
-# FactoryVerse 3D — Demo Script (Part A ≈ 110 s, Part B ≈ 3 min, Part C ≈ 1 min)
+# Demo script
+
+## Three-minute path
+
+This path gives the same result every time. It uses typed input and fixed rules, so it needs no Google account, and the browser test `offline-workflow.e2e.ts` runs the same flow.
+
+Before you start: run `.\scripts\dev.ps1`, sign in as Meera (supervisor) and choose **Demo → Reset**. Open a second private window for Ravi (operator).
+
+| Step | Who | Do this | The audience sees |
+|---|---|---|---|
+| 1 | Ravi | Open the assistant and type "CNC Milling Centre A is vibrating badly" | The camera moves to the machine. Sensor readings, history, a cited procedure and spare parts appear |
+| 2 | Ravi | Read the proposal, then type "yes, submit it" | The request waits for a supervisor, with the reasons |
+| 3 | Ravi | Type the same report again | A duplicate is refused |
+| 4 | Meera | Open **Approvals**, review the evidence and approve | A work order number is created |
+| 5 | Ravi | Look at the factory | The machine shows the new work order without a reload |
+| 6 | Meera | Open the work order in **Maintenance** | The history shows who proposed, confirmed and approved |
+
+To show Gemini voice, do the same with the microphone. Say which mode is active; the assistant panel shows it. If the microphone or the connection fails, continue by typing.
+
+The longer parts below are optional.
 
 ## Part A: voice-driven maintenance workflow
 
@@ -19,13 +38,13 @@ Fallbacks: if the mic misbehaves, use push-to-talk or typed input (same pipeline
 
 ## Part B: multi-floor plant (Configuration Studio, publish, navigation)
 
-Honest framing: the Studio can add the floor, rooms and a machine, validate, preview and publish, but it has **no navigation-node editor**. The stairs/lift links that connect the First Floor to the ground floor, and the walking nodes inside the new room, therefore come from a draft saved through the API (the reference draft is the `first_floor()` fixture in `backend/tests/test_zz_layout_publish.py`). Say so if asked, and use the API (or that fixture) to supply the stair/lift graph before validating; otherwise validation reports `VERTICAL_LINK_INVALID` / `NAV_DISCONNECTED`, which is itself a good demonstration that the backend is authoritative.
+The whole floor can be built in the Studio: rooms, stairs, lift, machines and the walking route between them.
 
 | Step | Who | Action | What the audience sees |
 |---|---|---|---|
 | B1 | Plant admin (admin.vikram) | Open **Configuration**; **Start a draft** | Studio opens with the Main Factory ground floor on a 2-D plan; header chip "Draft v1 · Saved" |
 | B2 | Plant admin | **+ Floor**: "First Floor", elevation 5, height 4; draw the room "Testing Room" with the Room tool; add stairs (T) and a lift (L) and tick both floors served; Machine tool: place a CNC Milling Centre in the Testing Room, tag it `CNC-C03` | Live dimension labels and alignment guides; blocking dialog if a resize would leave a machine outside a room |
-| B3 | Plant admin | **Save**, supply the stair/lift nodes and edges through the API draft (see above), then **Validate** | Validation tab shows VALID or the exact findings; click a finding to jump to the object; **3-D preview** tab shows the unsaved First Floor |
+| B3 | Plant admin | **Save**, open the Navigation tab and choose **Generate candidate graph**, then **Validate** | Validation tab shows VALID or the exact findings; click a finding to jump to the object; **3-D preview** tab shows the unsaved First Floor |
 | B4 | Plant admin | **Publish** with a change summary | "Published r2"; the 3-D world and floor selector update without reloading |
 | B5 | Operator (operator.ravi) | Open **Configuration** | "Not available for your role". Calling `POST /api/admin/factory/layout/draft/publish` as the operator returns **403 FORBIDDEN** (and the voice agent has no such tool) |
 | B6 | Operator | In Factory World, use the floor selector (First Floor, Cutaway or Exploded); search "CNC-C03" or "test room CNC" → **Navigate** | Route legs on the ground floor, up **Stair A**, then along the First Floor to the Testing Room; the camera follows and switches floors; the minimap shows the leg and the "Up ... to First Floor" marker |
@@ -40,7 +59,7 @@ Honest framing: the Studio can add the floor, rooms and a machine, validate, pre
 | C2 | Supervisor (supervisor.meera) | **Upload document**: a small Markdown or PDF SOP with a new code/version | Status UPLOADED → PROCESSING → NEEDS_REVIEW; chunk list with headings and pages; embeddings chip says "Not configured" or "Failed" honestly |
 | C3 | Supervisor | Try **Approve** on the document they uploaded | Button disabled: "You uploaded this document, so someone else must approve it" (API returns 403 `SELF_APPROVAL_FORBIDDEN`) |
 | C4 | Plant admin or manager | **Approve** | Status APPROVED; any earlier approved version of the same code becomes SUPERSEDED |
-| C5 | Any role | **Test query** tab: "spindle vibration is high on the milling centre", asset `CNC-A01` | Chips show `Mode: Keyword only` and the reason (the live hybrid run is blocked by the Gemini key); citations show SOP code, version, section, page and scores; a query with no approved match shows "No approved procedure found" |
+| C5 | Any role | **Test query** tab: "spindle vibration is high on the milling centre", asset `CNC-A01` | Chips show `Mode: Keyword only` and the reason; citations show SOP code, version, section, page and scores; a query with no approved match shows "No approved procedure found" |
 
 Do not claim hybrid retrieval, Gemini Live or latency figures unless they were measured in this run. If the mic misbehaves, use push-to-talk or typed input (same pipeline).
 

@@ -1,8 +1,8 @@
 /**
  * Browser voice client for /ws/voice (API_CONTRACTS.md §6). Implements `VoiceSession` (types/voice.ts).
  *
- * - WebSocket `${VITE_WS_BASE_URL || same-origin}/ws/voice?token=…` (token: localStorage['fv.accessToken']),
- *   run in a Web Worker (voice-socket.worker.ts) that sends assistant audio straight to the playback
+ * - WebSocket `${VITE_WS_BASE_URL || same-origin}/ws/voice`; the first frame authenticates
+ *   (token: localStorage['fv.accessToken'], never in the URL). It is run in a Web Worker (voice-socket.worker.ts) that sends assistant audio straight to the playback
  *   worklet and flushes it on `interrupted`, so render-loop stalls cannot starve playback; automatic reconnect with exponential backoff (not after an auth failure or an explicit end()).
  * - Microphone: permission tracking, device enumeration/selection, AudioWorklet capture at the
  *   context's native rate, anti-aliased resampling to 16 kHz, PCM16 LE 20 ms frames, level meter,
@@ -27,16 +27,18 @@ const AUTH_CLOSE_CODE = 4401;
 
 type UiCommand = Extract<VoiceServerMessage, { type: 'ui.navigate' | 'ui.select_asset' | 'ui.navigate_page' | 'ui.show_summary' }>;
 
-export function voiceSocketUrl(token: string): string {
+export function voiceSocketUrl(): string {
   const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
   let base = (env?.VITE_WS_BASE_URL ?? '').trim().replace(/\/+$/, '');
   if (base) base = base.replace(/^http(s?):\/\//, 'ws$1://');
   else base = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
-  return `${base}/ws/voice?token=${encodeURIComponent(token)}`;
+  return `${base}/ws/voice`;
 }
 
-export function backoffMs(attempt: number): number {
-  return Math.min(500 * 2 ** Math.max(0, attempt - 1), 10_000);
+/** Exponential backoff with up to 25 % jitter, so clients do not all return at once after a server restart. */
+export function backoffMs(attempt: number, random: () => number = Math.random): number {
+  const base = Math.min(500 * 2 ** Math.max(0, attempt - 1), 10_000);
+  return Math.round(base * (0.75 + 0.25 * random()));
 }
 
 export function useVoiceSession(): VoiceSession {
@@ -53,6 +55,8 @@ export function useVoiceSession(): VoiceSession {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handlersRef = useRef(new Set<(m: UiCommand) => void>());
   const capturingRef = useRef(false);
+  /** Identifies the latest start/stop of the microphone; an older `startCapture` still waiting gives up. */
+  const captureGenRef = useRef(0);
   const lastLevelAt = useRef(0);
   const audioTurnRef = useRef<{ turnId: string | null; firstRecvAt: number }>({ turnId: null, firstRecvAt: 0 });
 
@@ -136,6 +140,7 @@ export function useVoiceSession(): VoiceSession {
 
   // ── capture ──
   const startCapture = useCallback(async () => {
+    if (capturingRef.current) return;
     const st = stateRef.current;
     if (st.mode !== 'GEMINI_LIVE') {
       dispatch({
@@ -152,11 +157,14 @@ export function useVoiceSession(): VoiceSession {
       dispatch({ type: 'mic_permission', permission: 'unavailable' });
       return;
     }
+    const request = ++captureGenRef.current;
+    const overtaken = () => request !== captureGenRef.current;
     try {
-      await capture().openMic(optsRef.current?.deviceId);
+      if (!(await capture().openMic(optsRef.current?.deviceId))) return;
       dispatch({ type: 'mic_permission', permission: 'granted' });
       void refreshDevices();
     } catch (e) {
+      if (overtaken()) return;
       const name = (e as { name?: string }).name;
       const denied = name === 'NotAllowedError' || name === 'SecurityError';
       dispatch({ type: 'mic_permission', permission: denied ? 'denied' : 'unavailable' });
@@ -166,14 +174,21 @@ export function useVoiceSession(): VoiceSession {
       });
       return;
     }
+    if (overtaken()) return; // released or ended while the permission prompt was open
     await player().resume();
+    if (overtaken()) return;
     await capture().startStreaming();
+    if (overtaken()) {
+      captureRef.current?.stopStreaming();
+      return;
+    }
     capturingRef.current = true;
     dispatch({ type: 'local_input', kind: 'voice' });
     dispatch({ type: 'capturing', capturing: true });
   }, [capture, player, refreshDevices]);
 
   const stopCapture = useCallback(() => {
+    captureGenRef.current += 1;
     if (!capturingRef.current) return;
     captureRef.current?.stopStreaming(); // sends the remaining partial frame
     capturingRef.current = false;
@@ -191,14 +206,14 @@ export function useVoiceSession(): VoiceSession {
         return;
       }
       dispatch({ type: 'connection', connection: attemptRef.current ? 'reconnecting' : 'connecting' });
-      const ws = openVoiceSocket(voiceSocketUrl(token), player().createSourcePort());
+      const ws = openVoiceSocket(voiceSocketUrl(), player().createSourcePort());
       wsRef.current = ws;
 
       ws.onopen = () => {
         if (gen !== genRef.current) return ws.close(1000);
-        attemptRef.current = 0;
         dispatch({ type: 'connection', connection: 'connected' });
         const o = optsRef.current;
+        ws.send(JSON.stringify({ type: 'auth', token } satisfies VoiceClientMessage));
         ws.send(
           JSON.stringify({
             type: 'session.start',
@@ -244,13 +259,17 @@ export function useVoiceSession(): VoiceSession {
             }
           }
         } else if (msg.type === 'session.ready') {
+          // Only a working session resets the backoff: a server that accepts and then drops us must not be hammered.
+          attemptRef.current = 0;
           stateRef.current = { ...stateRef.current, mode: msg.mode };
           if (optsRef.current?.micMode === 'continuous' && msg.mode === 'GEMINI_LIVE') void startCapture();
         }
       };
 
       ws.onclose = (ev: CloseEvent) => {
-        if (wsRef.current === ws) wsRef.current = null;
+        if (wsRef.current !== null && wsRef.current !== ws) return; // an old socket: the current one is unaffected
+        wsRef.current = null;
+        captureGenRef.current += 1;
         if (capturingRef.current) {
           captureRef.current?.stopStreaming();
           capturingRef.current = false;
@@ -285,8 +304,9 @@ export function useVoiceSession(): VoiceSession {
       if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) ws.close(1000);
     }
     capturingRef.current = false;
+    captureGenRef.current += 1;
     void captureRef.current?.close();
-    playerRef.current?.flush();
+    playerRef.current?.detachSource();
   }, []);
 
   const start = useCallback(
@@ -312,9 +332,9 @@ export function useVoiceSession(): VoiceSession {
   }, [teardown]);
 
   const setMuted = useCallback((muted: boolean) => {
-    captureRef.current?.setMuted(muted);
+    capture().setMuted(muted); // remembered even when the microphone is not open yet
     dispatch({ type: 'muted', muted });
-  }, []);
+  }, [capture]);
 
   const sendText = useCallback(
     (text: string) => {

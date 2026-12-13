@@ -148,9 +148,12 @@ def fault_report_dict(fr: FaultReport) -> dict:
 
 
 # ───────────── work orders ─────────────
-def _required_parts(db: Session, stored: list[dict]) -> list[S.RequiredPartOut]:
+def _required_parts(db: Session, stored: list[dict], prefetched: dict | None = None) -> list[S.RequiredPartOut]:
     numbers = [p["partNumber"] for p in stored]
-    parts = {p.part_number: p for p in db.execute(select(SparePart).where(SparePart.part_number.in_(numbers))).scalars()} if numbers else {}
+    if prefetched is not None:
+        parts = prefetched
+    else:
+        parts = {p.part_number: p for p in db.execute(select(SparePart).where(SparePart.part_number.in_(numbers))).scalars()} if numbers else {}
     out = []
     for p in stored:
         sp = parts.get(p["partNumber"])
@@ -164,7 +167,15 @@ def _required_parts(db: Session, stored: list[dict]) -> list[S.RequiredPartOut]:
     return out
 
 
-def work_order_dict(db: Session, wo: WorkOrder, *, token: str | None = None) -> dict:
+def work_order_dicts(db: Session, wos: list[WorkOrder]) -> list[dict]:
+    """List form of `work_order_dict`: the spare parts of all rows are read with one query."""
+    numbers = {p["partNumber"] for w in wos for p in (w.required_parts or [])}
+    parts = ({p.part_number: p for p in db.execute(select(SparePart).where(SparePart.part_number.in_(numbers))).scalars()}
+             if numbers else {})
+    return [work_order_dict(db, w, parts=parts) for w in wos]
+
+
+def work_order_dict(db: Session, wo: WorkOrder, *, token: str | None = None, parts: dict | None = None) -> dict:
     ev = wo.evidence or {}
     model = S.WorkOrderOut(
         id=str(wo.id), request_number=wo.request_number, work_order_number=wo.work_order_number, status=wo.status,
@@ -175,7 +186,7 @@ def work_order_dict(db: Session, wo: WorkOrder, *, token: str | None = None) -> 
         requires_supervisor_approval=wo.requires_supervisor_approval,
         approval_reasons=list(wo.approval_reasons or []),
         sop_references=[S.SopReferenceIO(**r) for r in (wo.sop_references or [])],
-        required_parts=_required_parts(db, wo.required_parts or []),
+        required_parts=_required_parts(db, wo.required_parts or [], parts),
         evidence=S.EvidenceOut(
             telemetry=ev.get("telemetry", []), history_summary=ev.get("historySummary"),
             repeat_incident=bool(ev.get("repeatIncident", False)), citations=ev.get("citations", []),

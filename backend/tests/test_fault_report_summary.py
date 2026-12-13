@@ -2,9 +2,8 @@
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import text
 
-from app.models import FaultReport, WorkOrder
 from tests.helpers import propose
 
 OP = "operator.ravi"

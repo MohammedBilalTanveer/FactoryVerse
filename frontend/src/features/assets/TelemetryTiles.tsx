@@ -17,7 +17,7 @@ function Sparkline({ series, metric }: { series: TelemetrySeries | undefined; me
   return (
     <div className="h-9" aria-hidden="true">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 2, right: 0, bottom: 2, left: 0 }}>
+        <LineChart accessibilityLayer={false} data={data} margin={{ top: 2, right: 0, bottom: 2, left: 0 }}>
           <YAxis hide domain={[min - pad, max + pad]} />
           {metric.warn !== null && <ReferenceLine y={metric.warn} stroke={TONE_HEX.warn} strokeDasharray="3 3" strokeOpacity={0.7} />}
           {metric.crit !== null && <ReferenceLine y={metric.crit} stroke={TONE_HEX.crit} strokeDasharray="3 3" strokeOpacity={0.7} />}

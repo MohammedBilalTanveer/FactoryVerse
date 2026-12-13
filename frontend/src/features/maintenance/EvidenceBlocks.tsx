@@ -76,7 +76,7 @@ export function CitationList({
               type="button"
               onClick={() => onOpen({ sopCode: c.sopCode, section: c.section, page: c.page })}
               className={clsx('w-full rounded-md border border-graphite-700 bg-graphite-850 px-2 py-1.5 text-left hover:border-accent-600', focusRing)}
-              aria-label={`Open ${c.sopCode} version ${c.version}, ${c.section}`}
+              aria-label={`${c.sopCode} v${c.version} ${c.section}${c.page !== null ? ` p. ${c.page}` : ''} ${c.title}`}
             >
               <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
                 <IconDoc size={13} className="text-accent-400" />

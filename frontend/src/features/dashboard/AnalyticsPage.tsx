@@ -47,14 +47,51 @@ function Kpi({ label, value, note }: { label: string; value: ReactNode; note?: s
   );
 }
 
-function ChartPanel({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
+/** The same figures as the chart, as a table for screen readers (the chart itself is hidden from them). */
+export interface ChartTable {
+  columns: string[];
+  rows: (string | number)[][];
+}
+
+function ChartPanel({ title, children, footer, table }: { title: string; children: ReactNode; footer?: ReactNode; table?: ChartTable }) {
   return (
     <Panel className="flex flex-col p-4">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-[14px] font-semibold text-graphite-100">{title}</h2>
         <SimulatedBadge label="SIMULATED DATA" />
       </div>
-      <div className="h-56">{children}</div>
+      <div className="h-56" aria-hidden={table ? 'true' : undefined}>
+        {children}
+      </div>
+      {table && (
+        <table className="sr-only">
+          <caption>{title} (simulated data)</caption>
+          <thead>
+            <tr>
+              {table.columns.map((c) => (
+                <th key={c} scope="col">
+                  {c}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {table.rows.map((r) => (
+              <tr key={String(r[0])}>
+                {r.map((cell, i) =>
+                  i === 0 ? (
+                    <th key={i} scope="row">
+                      {cell}
+                    </th>
+                  ) : (
+                    <td key={i}>{cell}</td>
+                  ),
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       {footer && <div className="mt-2 text-[12px] text-graphite-400">{footer}</div>}
     </Panel>
   );
@@ -100,9 +137,9 @@ function AnalyticsContent() {
               <Kpi label="MTTR (simulated)" value={q.data.mttrHoursSimulated !== null ? `${formatNumber(q.data.mttrHoursSimulated, 1)} h` : '—'} note="Mean time to repair from seeded history" />
             </div>
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-              <ChartPanel title="Assets by status">
+              <ChartPanel title="Assets by status" table={{ columns: ['Status', 'Assets'], rows: ASSET_ORDER.map((s) => [ASSET_STATUS_META[s].label, q.data.assets.byStatus[s] ?? 0]) }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={ASSET_ORDER.map((s) => ({ name: ASSET_STATUS_META[s].label, value: q.data.assets.byStatus[s] ?? 0, s }))} margin={{ top: 4, right: 8, bottom: 0, left: -16 }}>
+                  <BarChart accessibilityLayer={false} data={ASSET_ORDER.map((s) => ({ name: ASSET_STATUS_META[s].label, value: q.data.assets.byStatus[s] ?? 0, s }))} margin={{ top: 4, right: 8, bottom: 0, left: -16 }}>
                     {GRID}
                     <XAxis dataKey="name" {...AXIS} interval={0} />
                     <YAxis allowDecimals={false} {...AXIS} />
@@ -115,42 +152,45 @@ function AnalyticsContent() {
                   </BarChart>
                 </ResponsiveContainer>
               </ChartPanel>
-              <ChartPanel title="Work orders by status">
+              <ChartPanel title="Work orders by status" table={{ columns: ['Status', 'Work orders'], rows: WO_ORDER.map((s) => [WORK_ORDER_STATUS_META[s].label, q.data.workOrdersByStatus[s] ?? 0]) }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
+                    accessibilityLayer={false}
                     layout="vertical"
                     data={WO_ORDER.map((s) => ({ name: WORK_ORDER_STATUS_META[s].label, value: q.data.workOrdersByStatus[s] ?? 0 }))}
                     margin={{ top: 0, right: 16, bottom: 0, left: 40 }}
                   >
                     <CartesianGrid stroke="#262e3a" horizontal={false} />
                     <XAxis type="number" allowDecimals={false} {...AXIS} />
-                    <YAxis type="category" dataKey="name" {...AXIS} width={120} />
+                    <YAxis type="category" dataKey="name" {...AXIS} width={120} interval={0} />
                     <Tooltip {...TOOLTIP} />
                     <Bar dataKey="value" name="Work orders" fill={SINGLE} radius={[0, 4, 4, 0]} maxBarSize={14} />
                   </BarChart>
                 </ResponsiveContainer>
               </ChartPanel>
-              <ChartPanel title="Fault categories">
+              <ChartPanel title="Fault categories" table={q.data.faultCategoryCounts.length ? { columns: ['Category', 'Faults'], rows: [...q.data.faultCategoryCounts].sort((a, b) => b.count - a.count).map((f) => [humanize(f.faultCategory), f.count]) } : undefined}>
                 {q.data.faultCategoryCounts.length === 0 ? (
                   <p className="flex h-full items-center justify-center text-[14px] text-graphite-400">No faults recorded.</p>
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
+                      accessibilityLayer={false}
+                      layout="vertical" // nine category names do not fit side by side
                       data={[...q.data.faultCategoryCounts].sort((a, b) => b.count - a.count).map((f) => ({ name: humanize(f.faultCategory), value: f.count }))}
-                      margin={{ top: 4, right: 8, bottom: 0, left: -16 }}
+                      margin={{ top: 0, right: 16, bottom: 0, left: 40 }}
                     >
-                      {GRID}
-                      <XAxis dataKey="name" {...AXIS} interval={0} />
-                      <YAxis allowDecimals={false} {...AXIS} />
+                      <CartesianGrid stroke="#262e3a" horizontal={false} />
+                      <XAxis type="number" allowDecimals={false} {...AXIS} />
+                      <YAxis type="category" dataKey="name" {...AXIS} width={120} interval={0} />
                       <Tooltip {...TOOLTIP} />
-                      <Bar dataKey="value" name="Faults" fill={SINGLE} radius={[4, 4, 0, 0]} maxBarSize={36} />
+                      <Bar dataKey="value" name="Faults" fill={SINGLE} radius={[0, 4, 4, 0]} maxBarSize={14} />
                     </BarChart>
                   </ResponsiveContainer>
                 )}
               </ChartPanel>
-              <ChartPanel title="Maintenance trend · last 14 days" footer="Reported = fault reports and work orders opened; completed = maintenance records closed.">
+              <ChartPanel title="Maintenance trend · last 14 days" table={{ columns: ['Date', 'Reported', 'Completed'], rows: q.data.maintenanceTrend.map((d) => [formatDate(d.date), d.reported, d.completed]) }} footer="Reported = fault reports and work orders opened; completed = maintenance records closed.">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={q.data.maintenanceTrend.map((d) => ({ ...d, label: formatDate(d.date) }))} margin={{ top: 4, right: 8, bottom: 0, left: -16 }}>
+                  <LineChart accessibilityLayer={false} data={q.data.maintenanceTrend.map((d) => ({ ...d, label: formatDate(d.date) }))} margin={{ top: 4, right: 8, bottom: 0, left: -16 }}>
                     {GRID}
                     <XAxis dataKey="label" {...AXIS} minTickGap={16} />
                     <YAxis allowDecimals={false} {...AXIS} />

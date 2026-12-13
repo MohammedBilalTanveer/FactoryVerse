@@ -40,7 +40,7 @@ describe('ProposalCard', () => {
     expect(screen.getByText('Inspect spindle bearings per SOP-CNC-014')).toBeInTheDocument();
     expect(screen.getByText('Supervisor approval required')).toBeInTheDocument();
     expect(screen.getByText('HIGH priority requires supervisor approval')).toBeInTheDocument();
-    const cite = screen.getByRole('button', { name: /Open SOP-CNC-014 version 3.2/ });
+    const cite = screen.getByRole('button', { name: /^SOP-CNC-014 v3\.2 .* p\. 3 / });
     expect(within(cite).getByText('p. 3')).toBeInTheDocument();
     expect(within(cite).getByText(/Measure spindle vibration/)).toBeInTheDocument();
     expect(screen.getByText('Spindle bearing set')).toBeInTheDocument();

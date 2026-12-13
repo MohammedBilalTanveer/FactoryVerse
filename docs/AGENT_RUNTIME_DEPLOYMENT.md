@@ -1,6 +1,6 @@
 # Agent Runtime deployment (Factory Operations Agent)
 
-Status on 2026-12-06 — evidence labels as in `docs/UPGRADE_FINAL_REPORT.md`.
+Status on 2026-12-06.
 
 | Item | State |
 |---|---|

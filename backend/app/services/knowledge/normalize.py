@@ -35,7 +35,7 @@ EXTRA_STOP = {"alli", "ide", "hai", "hain", "mein", "ka", "ki", "ke", "ge", "nal
               "issue", "please", "check", "tell", "show", "find", "sop", "procedure", "need", "help", "getting",
               "making", "seems", "showing", "having", "today", "now", "very", "really", "aur", "gaya", "gayi",
               "gaye", "hua", "hui", "huye", "raha", "rahi", "rahe", "ho", "hota", "hoti", "se", "ko", "par", "aa",
-              "aagide", "aagi", "aagiddhe", "ide", "illa", "ondu", "mattu", "keeps", "going", "running", "like",
+              "aagide", "aagi", "aagiddhe", "illa", "ondu", "mattu", "keeps", "going", "running", "like",
               "way", "thing", "things", "something", "machine", "kar", "kya", "kuch", "toh", "bhi", "yeh", "woh"}
 
 # Function words and fillers in native script (matched as exact tokens or prefixes).

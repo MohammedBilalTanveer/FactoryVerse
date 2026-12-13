@@ -22,6 +22,8 @@ export class MicCapture {
   private framer = new PcmFramer(20, INPUT_SAMPLE_RATE);
   private streaming = false;
   private muted = false;
+  /** Bumped by `close()`: an `openMic()` that was still waiting must not switch the microphone on afterwards. */
+  private generation = 0;
   private readonly cb: MicCaptureCallbacks;
   deviceId: string | undefined;
 
@@ -37,9 +39,13 @@ export class MicCapture {
     return this.ctx?.sampleRate ?? null;
   }
 
-  async openMic(deviceId?: string): Promise<void> {
-    if (this.ctx && this.deviceId === deviceId) return;
-    await this.close();
+  /** Resolves true when the microphone is open, false when `close()` or a newer `openMic()` overtook this call. */
+  async openMic(deviceId?: string): Promise<boolean> {
+    if (this.ctx && this.deviceId === deviceId) return true;
+    const closing = this.close();
+    const generation = this.generation;
+    await closing;
+    if (generation !== this.generation) return false;
     this.deviceId = deviceId;
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
@@ -50,6 +56,10 @@ export class MicCapture {
         autoGainControl: true,
       },
     });
+    if (generation !== this.generation) {
+      stream.getTracks().forEach((t) => t.stop());
+      return false;
+    }
     const ctx = new AudioContext({ latencyHint: 'interactive' });
     try {
       await ctx.audioWorklet.addModule(pcmCaptureWorkletUrl());
@@ -58,6 +68,12 @@ export class MicCapture {
       await ctx.close();
       throw e;
     }
+    if (generation !== this.generation) {
+      stream.getTracks().forEach((t) => t.stop());
+      await ctx.close().catch(() => undefined);
+      return false;
+    }
+    stream.getAudioTracks().forEach((t) => (t.enabled = !this.muted)); // muted before the mic was open
     const source = ctx.createMediaStreamSource(stream);
     const node = new AudioWorkletNode(ctx, PCM_CAPTURE_PROCESSOR, { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 });
     const sink = ctx.createGain();
@@ -72,6 +88,7 @@ export class MicCapture {
     this.node = node;
     this.source = source;
     this.sink = sink;
+    return true;
   }
 
   private onBlock(block: Float32Array): void {
@@ -109,13 +126,10 @@ export class MicCapture {
   }
 
   async close(): Promise<void> {
+    this.generation += 1;
     this.streaming = false;
-    if (this.node) this.node.port.onmessage = null;
-    this.source?.disconnect();
-    this.node?.disconnect();
-    this.sink?.disconnect();
-    this.stream?.getTracks().forEach((t) => t.stop());
-    if (this.ctx && this.ctx.state !== 'closed') await this.ctx.close().catch(() => undefined);
+    const { ctx, stream, node, source, sink } = this;
+    // Forget everything before awaiting, so a microphone opened meanwhile is not wiped when the await returns.
     this.ctx = null;
     this.stream = null;
     this.node = null;
@@ -123,5 +137,11 @@ export class MicCapture {
     this.sink = null;
     this.resampler = null;
     this.framer = new PcmFramer(20, INPUT_SAMPLE_RATE);
+    if (node) node.port.onmessage = null;
+    source?.disconnect();
+    node?.disconnect();
+    sink?.disconnect();
+    stream?.getTracks().forEach((t) => t.stop());
+    if (ctx && ctx.state !== 'closed') await ctx.close().catch(() => undefined);
   }
 }

@@ -45,6 +45,15 @@ afterEach(() => {
 });
 
 describe('KnowledgePage', () => {
+  it('document buttons include their visible code and title in the accessible name (WCAG 2.5.3)', async () => {
+    useAuthStore.setState({ user: operator, token: 't', status: 'authenticated' });
+    route({ 'GET /api/knowledge/documents': () => jsonResponse([doc()]) });
+    renderWithProviders(<KnowledgePage />);
+    const button = await screen.findByRole('button', { name: /SOP-CNC-014/ });
+    expect(button).toHaveAccessibleName(expect.stringContaining('SOP-CNC-014 CNC Spindle Vibration Inspection'));
+    expect(button).toHaveAccessibleName('SOP-CNC-014 CNC Spindle Vibration Inspection');
+  });
+
   it('operators see approved documents only and no management controls', async () => {
     useAuthStore.setState({ user: operator, token: 't', status: 'authenticated' });
     const fetchMock = route({ 'GET /api/knowledge/documents': () => jsonResponse([doc()]) });
@@ -65,7 +74,7 @@ describe('KnowledgePage', () => {
     await screen.findByText('Press manual');
     await userEvent.selectOptions(screen.getByLabelText('Status filter'), 'NEEDS_REVIEW');
     await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).includes('status=NEEDS_REVIEW'))).toBe(true));
-    await userEvent.click(screen.getByRole('button', { name: 'Open TST-1 version 1.0' }));
+    await userEvent.click(screen.getByRole('button', { name: /^TST-1 Press manual$/ }));
     const aside = await screen.findByLabelText('Document detail');
     expect(await within(aside).findByText('2. Parts > 2.1 Seals')).toBeInTheDocument();
     expect(within(aside).getByText(/p\. 2–3/)).toBeInTheDocument();
@@ -83,7 +92,7 @@ describe('KnowledgePage', () => {
       'POST /api/knowledge/documents/d2/approve': () => jsonResponse(approved),
     });
     renderWithProviders(<KnowledgePage />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Open TST-1 version 1.0' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^TST-1 Press manual$/ }));
     const btn = await within(await screen.findByLabelText('Document detail')).findByRole('button', { name: 'Approve' });
     expect(btn).toBeEnabled();
     await userEvent.click(btn);

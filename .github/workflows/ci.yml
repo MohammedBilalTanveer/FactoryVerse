@@ -86,6 +86,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "${{ env.NODE_VERSION }}", cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci
+      - run: npm run lint
       - run: npx tsc -b
       - run: npx vitest run
       - run: npm run build
@@ -99,15 +100,21 @@ jobs:
         with: { python-version: "${{ env.PYTHON_VERSION }}" }
       - name: secret scan (tracked files)
         run: python scripts/secret-scan.py
+      - name: assets match the manifest
+        run: python scripts/asset-manifest.py --check
+      - name: python lint (rules in ruff.toml)
+        run: |
+          pip install ruff==0.17.7
+          ruff check backend services infra scripts
       - name: python dependency audit
         run: |
           pip install pip-audit
-          pip-audit -r backend/requirements.txt --no-deps --disable-pip || echo "::warning::pip-audit reported advisories (see log)"
+          pip-audit -r backend/requirements.txt --no-deps --disable-pip
       - uses: actions/setup-node@v4
         with: { node-version: "${{ env.NODE_VERSION }}" }
       - name: npm audit (production dependencies)
         working-directory: frontend
-        run: npm audit --omit=dev --audit-level=high || echo "::warning::npm audit reported advisories (see log)"
+        run: npm audit --omit=dev --audit-level=high
 
   browser-e2e:
     name: browser E2E + accessibility (BROWSER-E2E, ACCESSIBILITY)
@@ -141,7 +148,7 @@ jobs:
         working-directory: frontend
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
-      - name: playwright (starts backend + vite itself)
+      - name: playwright (builds and serves the app itself)
         working-directory: frontend
         run: npx playwright test -c e2e/playwright.config.ts
       - uses: actions/upload-artifact@v4

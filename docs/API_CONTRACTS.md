@@ -300,13 +300,14 @@ Server → client only (client may send `{"type":"ping"}` → `{"type":"pong"}`)
 
 Events are written to `domain_events` in the same DB transaction as the state change and broadcast only after commit.
 
-## 6. WebSocket: `/ws/voice?token=<JWT>` (Gemini Live gateway)
+## 6. WebSocket: `/ws/voice` (Gemini Live gateway)
 
 Mounted into the backend app from `services/voice`. Text frames are JSON; binary frames are raw audio.
 
 Client → server
 | frame | meaning |
 |---|---|
+| `{"type":"auth","token":"<JWT>"}` | must be the first frame, within 10 s. The older `?token=<JWT>` form still works but puts the token in the address |
 | `{"type":"session.start","language":"auto"|"en-IN"|"kn-IN"|"hi-IN","context":VoiceContext,"inputSampleRate":16000}` | open/reset the Gemini Live session |
 | binary | PCM16 little-endian mono **16 000 Hz** (browser resamples from its native rate; never relabelled) — 20–100 ms chunks |
 | `{"type":"audio.stream_end"}` | push-to-talk released / mic paused |
@@ -330,7 +331,11 @@ Server → client
 | `{"type":"ui.select_asset","assetId"}` | highlight asset |
 | `{"type":"workflow.update","stage":WorkflowStage,"assetId"|null,"workOrder":WorkOrder|null,"evidence":{telemetry,history,citations,parts}|null,"message"}` | structured progress; `workOrder` includes `confirmationToken` only for the owning session |
 | `{"type":"latency","turnId","marks":{t0_endOfSpeech,t1_firstResponse,t2_firstAudio,t4_toolStart,t5_toolEnd,t6_commit}}` | ms epoch timestamps (server clock) |
-| `{"type":"error","code","message","retryable":bool}` | |
+| `{"type":"error","code","message","retryable":bool}` | `message` never contains internal error text |
+
+Limits: 4 sessions per user (`TOO_MANY_VOICE_SESSIONS`, close code 4429), 2000 characters per typed message (`TEXT_TOO_LONG`), 64 000 bytes per audio frame (`BAD_AUDIO_FRAME`). A failed sign-in closes with 4401.
+
+`turnId` is unique across sessions. All tool calls of one model message are answered together, and a repeated `callId` is ignored.
 
 `WorkflowStage = REPORTED | ASSET_RESOLVED | NEEDS_CLARIFICATION | EVIDENCE_RETRIEVED | PROPOSAL_READY | AWAITING_WORKER_CONFIRMATION | AWAITING_SUPERVISOR_APPROVAL | COMMITTED | CANCELLED | REJECTED | SUPERSEDED | DUPLICATE_FOUND | FAILED_RETRYABLE`
 

@@ -28,7 +28,6 @@ Check the spindle runout.
 
 def _pdf(lines_per_page: list[list[str]]) -> bytes:
     """Minimal text PDF written by hand (no extra dependency)."""
-    objs: list[str] = []
     page_ids = []
     n = 3
     kids = []

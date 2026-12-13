@@ -171,9 +171,10 @@ function TalkButton({ voice, disabled }: { voice: VoiceSession; disabled: boolea
 
 function TranscriptView({ entries }: { entries: TranscriptEntry[] }) {
   const endRef = useRef<HTMLDivElement>(null);
+  const lastText = entries[entries.length - 1]?.text;
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: 'end' });
-  }, [entries.length, entries[entries.length - 1]?.text]);
+  }, [entries.length, lastText]);
   if (!entries.length) {
     return <p className="px-1 py-4 text-center text-[13px] text-graphite-500">No conversation yet. Try "Take me to the CNC milling centre".</p>;
   }

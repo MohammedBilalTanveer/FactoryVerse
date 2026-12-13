@@ -208,55 +208,7 @@ class FakeBackend:
             self.fault_reports.append(fr)
             return httpx.Response(201, json={"faultReport": fr, "duplicateOf": None, "openWorkOrders": []})
         if m == "POST" and path == "/api/work-orders/proposals":
-            old_id = body.get("supersedesWorkOrderId")
-            old = self.work_orders.get(old_id) if old_id else None
-            if old_id and old is None:
-                return self._err(404, "WORK_ORDER_NOT_FOUND", "Work order to supersede not found")
-            if old is not None and old["status"] not in ("AWAITING_WORKER_CONFIRMATION", "SUPERSEDED"):
-                return self._err(409, "STALE_PROPOSAL", f"{old['requestNumber']} is {old['status']}; it cannot be superseded")
-            for wo in self.work_orders.values():
-                # the old proposal is superseded in the same transaction, so it does not count as a duplicate
-                if wo is old:
-                    continue
-                if wo["assetId"] == body["assetId"] and wo["faultCategory"] == body["faultCategory"] and wo["status"] not in TERMINAL:
-                    return self._err(409, "DUPLICATE_OPEN_WORK_ORDER", "An open work order exists", {"existingWorkOrder": self._public(wo)})
-            asset = ASSETS[body["assetId"]]
-            warn = any(t["status"] == "WARNING" for t in TELEMETRY.get(body["assetId"], []))
-            priority = "HIGH" if warn and body["faultCategory"] in ("VIBRATION", "OVERHEATING", "PRESSURE", "LEAK") else "MEDIUM"
-            reasons = []
-            if priority == "HIGH":
-                reasons.append("Priority HIGH")
-            if body["actionType"] == "PART_REPLACEMENT":
-                reasons.append("Part replacement")
-            parts = []
-            for rp in body.get("requiredParts") or []:
-                src = next((l["part"] for ls in PARTS.values() for l in ls if l["part"]["partNumber"] == rp["partNumber"]), None)
-                if src is None:
-                    return self._err(400, "VALIDATION_ERROR", f"Unknown part {rp['partNumber']}")
-                parts.append({"partNumber": src["partNumber"], "name": src["name"], "quantity": rp["quantity"],
-                              "quantityAvailable": src["quantityAvailable"], "stockStatus": src["stockStatus"], "unitCost": src["unitCost"]})
-            wid = str(uuid.uuid4())
-            token = f"tok-{uuid.uuid4().hex[:8]}"
-            user = USERS.get(WORKER_TOKEN) if actor.get("service") else actor
-            wo = {"id": wid, "requestNumber": f"MR-{next(self._mr):06d}", "workOrderNumber": None, "status": "AWAITING_WORKER_CONFIRMATION",
-                  "assetId": body["assetId"], "assetName": asset["name"], "zoneId": asset["zoneId"], "faultReportId": body.get("faultReportId"),
-                  "faultCategory": body["faultCategory"], "symptom": body["symptom"], "diagnosisNote": body["diagnosisNote"],
-                  "proposedAction": body["proposedAction"], "actionType": body["actionType"], "priority": priority,
-                  "priorityReasons": ["WARNING telemetry"] if priority == "HIGH" else [], "requiresSupervisorApproval": bool(reasons),
-                  "approvalReasons": reasons, "sopReferences": body.get("sopReferences") or [], "requiredParts": parts,
-                  "evidence": body.get("evidence") or {}, "createdBy": user, "confirmationToken": token,
-                  "createdAt": _now(), "updatedAt": _now(), "committedAt": None, "version": 1, "rejectionReason": None,
-                  "supersedesId": body.get("supersedesWorkOrderId"), "supersededById": None, "sessionId": body.get("sessionId")}
-            if old is not None and old["status"] == "AWAITING_WORKER_CONFIRMATION":
-                old["status"] = "SUPERSEDED"
-                old["supersededById"] = wid
-                old["updatedAt"] = _now()
-                old["version"] += 1
-                self._emit("work_order.superseded", old)
-            self.work_orders[wid] = wo
-            self.tokens[wid] = token
-            self._emit("work_order.proposed", wo)
-            return httpx.Response(201, json=wo)
+            return self._propose(body, actor)
         mo = re.fullmatch(r"/api/work-orders/([^/]+)", path)
         if m == "GET" and mo:
             wo = self.work_orders.get(mo.group(1))
@@ -269,52 +221,7 @@ class FakeBackend:
         mo = re.fullmatch(r"/api/work-orders/([^/]+)/(confirm|cancel|supersede|approve|reject)", path)
         if m == "POST" and mo:
             wo = self.work_orders.get(mo.group(1))
-            if not wo:
-                return self._err(404, "WORK_ORDER_NOT_FOUND", "Not found")
-            action = mo.group(2)
-            if action == "confirm":
-                if wo["status"] != "AWAITING_WORKER_CONFIRMATION":
-                    return self._err(409, "WORK_ORDER_INVALID_TRANSITION", f"Work order {wo['requestNumber']} is {wo['status']} and cannot be confirmed.",
-                                     {"currentStatus": wo["status"], "attempted": "confirm"})
-                if body.get("confirmationToken") != self.tokens.get(wo["id"]):
-                    return self._err(409, "CONFIRMATION_TOKEN_INVALID", "Confirmation token invalid")
-                if body.get("expectedAssetId") != wo["assetId"]:
-                    return self._err(409, "ASSET_MISMATCH", "Asset mismatch")
-                words = set(re.findall(r"[a-z]+", (body.get("utterance") or "").lower()))
-                if words & NEG:
-                    return self._err(422, "CONFIRMATION_NEGATIVE", "The worker's reply was negative; nothing was submitted.")
-                if not words & AFFIRM:
-                    return self._err(422, "CONFIRMATION_AMBIGUOUS", "The worker's reply was not a clear yes.")
-                if wo["requiresSupervisorApproval"]:
-                    wo["status"] = "PENDING_SUPERVISOR_APPROVAL"
-                    self._emit("approval.requested", wo)
-                else:
-                    wo["status"] = "CREATED"
-                    wo["workOrderNumber"] = f"WO-2026-{next(self._wo):06d}"
-                    self._emit("work_order.created", wo)
-            elif action == "cancel":
-                wo["status"] = "CANCELLED"
-                wo["cancelledReason"] = body.get("reason")
-                self._emit("work_order.cancelled", wo)
-            elif action == "supersede":
-                if wo["status"] != "AWAITING_WORKER_CONFIRMATION":
-                    return self._err(409, "WORK_ORDER_INVALID_TRANSITION", f"{wo['requestNumber']} is {wo['status']}")
-                wo["status"] = "SUPERSEDED"
-                self._emit("work_order.superseded", wo)
-            elif action == "approve":
-                if actor.get("role") not in ("SUPERVISOR", "MANAGER"):
-                    return self._err(403, "FORBIDDEN", "Supervisor only")
-                wo["status"] = "CREATED"
-                wo["workOrderNumber"] = f"WO-2026-{next(self._wo):06d}"
-                self._emit("approval.decided", wo)
-                self._emit("work_order.created", wo)
-            elif action == "reject":
-                wo["status"] = "REJECTED"
-                wo["rejectionReason"] = body.get("reason")
-                self._emit("work_order.rejected", wo)
-            wo["updatedAt"] = _now()
-            wo["version"] += 1
-            return httpx.Response(200, json=self._public(wo))
+            return self._act(wo, mo.group(2), body, actor) if wo else self._err(404, "WORK_ORDER_NOT_FOUND", "Not found")
         if m == "GET" and path == "/api/events":
             return httpx.Response(200, json=self.events[-200:])
         if m == "POST" and path == "/api/internal/voice-sessions":
@@ -327,6 +234,103 @@ class FakeBackend:
             self.voice_sessions.setdefault(mo.group(1), {}).update(body)
             return httpx.Response(200, json=self.voice_sessions[mo.group(1)])
         return self._err(404, "NOT_FOUND", f"{m} {path} not in fake backend")
+
+    def _propose(self, body: dict, actor: dict) -> httpx.Response:
+        old_id = body.get("supersedesWorkOrderId")
+        old = self.work_orders.get(old_id) if old_id else None
+        if old_id and old is None:
+            return self._err(404, "WORK_ORDER_NOT_FOUND", "Work order to supersede not found")
+        if old is not None and old["status"] not in ("AWAITING_WORKER_CONFIRMATION", "SUPERSEDED"):
+            return self._err(409, "STALE_PROPOSAL", f"{old['requestNumber']} is {old['status']}; it cannot be superseded")
+        for wo in self.work_orders.values():
+            # the old proposal is superseded in the same transaction, so it does not count as a duplicate
+            if wo is old:
+                continue
+            if wo["assetId"] == body["assetId"] and wo["faultCategory"] == body["faultCategory"] and wo["status"] not in TERMINAL:
+                return self._err(409, "DUPLICATE_OPEN_WORK_ORDER", "An open work order exists", {"existingWorkOrder": self._public(wo)})
+        asset = ASSETS[body["assetId"]]
+        warn = any(t["status"] == "WARNING" for t in TELEMETRY.get(body["assetId"], []))
+        priority = "HIGH" if warn and body["faultCategory"] in ("VIBRATION", "OVERHEATING", "PRESSURE", "LEAK") else "MEDIUM"
+        reasons = []
+        if priority == "HIGH":
+            reasons.append("Priority HIGH")
+        if body["actionType"] == "PART_REPLACEMENT":
+            reasons.append("Part replacement")
+        parts = []
+        for rp in body.get("requiredParts") or []:
+            src = next((l["part"] for ls in PARTS.values() for l in ls if l["part"]["partNumber"] == rp["partNumber"]), None)
+            if src is None:
+                return self._err(400, "VALIDATION_ERROR", f"Unknown part {rp['partNumber']}")
+            parts.append({"partNumber": src["partNumber"], "name": src["name"], "quantity": rp["quantity"],
+                          "quantityAvailable": src["quantityAvailable"], "stockStatus": src["stockStatus"], "unitCost": src["unitCost"]})
+        wid = str(uuid.uuid4())
+        token = f"tok-{uuid.uuid4().hex[:8]}"
+        user = USERS.get(WORKER_TOKEN) if actor.get("service") else actor
+        wo = {"id": wid, "requestNumber": f"MR-{next(self._mr):06d}", "workOrderNumber": None, "status": "AWAITING_WORKER_CONFIRMATION",
+              "assetId": body["assetId"], "assetName": asset["name"], "zoneId": asset["zoneId"], "faultReportId": body.get("faultReportId"),
+              "faultCategory": body["faultCategory"], "symptom": body["symptom"], "diagnosisNote": body["diagnosisNote"],
+              "proposedAction": body["proposedAction"], "actionType": body["actionType"], "priority": priority,
+              "priorityReasons": ["WARNING telemetry"] if priority == "HIGH" else [], "requiresSupervisorApproval": bool(reasons),
+              "approvalReasons": reasons, "sopReferences": body.get("sopReferences") or [], "requiredParts": parts,
+              "evidence": body.get("evidence") or {}, "createdBy": user, "confirmationToken": token,
+              "createdAt": _now(), "updatedAt": _now(), "committedAt": None, "version": 1, "rejectionReason": None,
+              "supersedesId": body.get("supersedesWorkOrderId"), "supersededById": None, "sessionId": body.get("sessionId")}
+        if old is not None and old["status"] == "AWAITING_WORKER_CONFIRMATION":
+            old["status"] = "SUPERSEDED"
+            old["supersededById"] = wid
+            old["updatedAt"] = _now()
+            old["version"] += 1
+            self._emit("work_order.superseded", old)
+        self.work_orders[wid] = wo
+        self.tokens[wid] = token
+        self._emit("work_order.proposed", wo)
+        return httpx.Response(201, json=wo)
+
+    def _act(self, wo: dict, action: str, body: dict, actor: dict) -> httpx.Response:
+        """confirm | cancel | supersede | approve | reject"""
+        if action == "confirm":
+            if wo["status"] != "AWAITING_WORKER_CONFIRMATION":
+                return self._err(409, "WORK_ORDER_INVALID_TRANSITION", f"Work order {wo['requestNumber']} is {wo['status']} and cannot be confirmed.",
+                                 {"currentStatus": wo["status"], "attempted": "confirm"})
+            if body.get("confirmationToken") != self.tokens.get(wo["id"]):
+                return self._err(409, "CONFIRMATION_TOKEN_INVALID", "Confirmation token invalid")
+            if body.get("expectedAssetId") != wo["assetId"]:
+                return self._err(409, "ASSET_MISMATCH", "Asset mismatch")
+            words = set(re.findall(r"[a-z]+", (body.get("utterance") or "").lower()))
+            if words & NEG:
+                return self._err(422, "CONFIRMATION_NEGATIVE", "The worker's reply was negative; nothing was submitted.")
+            if not words & AFFIRM:
+                return self._err(422, "CONFIRMATION_AMBIGUOUS", "The worker's reply was not a clear yes.")
+            if wo["requiresSupervisorApproval"]:
+                wo["status"] = "PENDING_SUPERVISOR_APPROVAL"
+                self._emit("approval.requested", wo)
+            else:
+                wo["status"] = "CREATED"
+                wo["workOrderNumber"] = f"WO-2026-{next(self._wo):06d}"
+                self._emit("work_order.created", wo)
+        elif action == "cancel":
+            wo["status"] = "CANCELLED"
+            wo["cancelledReason"] = body.get("reason")
+            self._emit("work_order.cancelled", wo)
+        elif action == "supersede":
+            if wo["status"] != "AWAITING_WORKER_CONFIRMATION":
+                return self._err(409, "WORK_ORDER_INVALID_TRANSITION", f"{wo['requestNumber']} is {wo['status']}")
+            wo["status"] = "SUPERSEDED"
+            self._emit("work_order.superseded", wo)
+        elif action == "approve":
+            if actor.get("role") not in ("SUPERVISOR", "MANAGER"):
+                return self._err(403, "FORBIDDEN", "Supervisor only")
+            wo["status"] = "CREATED"
+            wo["workOrderNumber"] = f"WO-2026-{next(self._wo):06d}"
+            self._emit("approval.decided", wo)
+            self._emit("work_order.created", wo)
+        elif action == "reject":
+            wo["status"] = "REJECTED"
+            wo["rejectionReason"] = body.get("reason")
+            self._emit("work_order.rejected", wo)
+        wo["updatedAt"] = _now()
+        wo["version"] += 1
+        return httpx.Response(200, json=self._public(wo))
 
 
 # ───────────────────────── fake Gemini Live ─────────────────────────
