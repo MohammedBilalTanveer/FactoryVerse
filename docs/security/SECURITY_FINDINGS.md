@@ -1,8 +1,8 @@
-# Security findings (Session F audit, 2026-12-05)
+# Security findings
 
-## Update, 13 December 2026
+## Current status, 13 December 2026
 
-These rows replace the status in the original table below.
+Use this table. Where it differs from the first audit below, this one is right.
 
 | ID | Status now | Evidence |
 |---|---|---|
@@ -14,9 +14,20 @@ These rows replace the status in the original table below.
 | SEC-22 | **New, fixed.** Voice gateway failures sent internal error text to the browser | `test_internal_errors_are_not_shown_to_the_client` |
 | SEC-23 | **New, fixed.** An events connection that closed during its first message left its subscription behind | `test_websocket_auth.py` |
 
-Still open: SEC-13, SEC-14, SEC-15 and SEC-17. `pip-audit` on `backend/requirements.txt` and `npm audit` found no known vulnerabilities on this date, and CI now fails if they do.
+Still open:
 
-## Original audit
+| ID | Severity | What remains |
+|---|---|---|
+| SEC-13 | Medium | The Docker database uses one account for both the app and migrations |
+| SEC-14 | Medium | WebSocket tickets and rate limits are kept in memory, so they work for one backend instance. Accepted for the demo |
+| SEC-15 | Medium | Sign-in tokens last 12 hours and can't be revoked one by one. Accepted for the prototype |
+| SEC-17 | Medium | Uploaded files are not scanned for malware, and there is no backup plan |
+
+Dependencies: `pip-audit` on `backend/requirements.txt` and `services/requirements.txt`, and `npm audit`, found no known vulnerabilities on this date. CI fails if one of them does. The service packages were added to CI on this date.
+
+## First audit, 5 December 2026 (history)
+
+This table is kept as it was written. Its **OPEN** entries show the state on 5 December. SEC-04, SEC-07, SEC-08 and SEC-16 have been fixed since.
 
 Scope: backend auth, tokens, WebSocket, uploads, logging, configuration, Docker/deployment, dependencies. Method: code
 review + the `SECURITY` suite (`backend/tests/security`, 197 passed / 3 xfailed) + a real `docker compose` run.

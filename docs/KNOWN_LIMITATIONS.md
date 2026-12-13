@@ -12,11 +12,11 @@ Updated 13 December 2026. Earlier versions of this list are in the Git history.
 
 | Area | State |
 |---|---|
-| A person at a real microphone | Not tested. Gemini Live was tested in Chrome with synthetic speech through a virtual microphone |
+| A person at a real microphone | The owner reports a spoken test on 13 December, and the log confirms voice input. The kind of microphone was not recorded, and accuracy was not measured |
 | Hindi and Kannada speech | Not tested. The language menu says "validation pending" |
 | Interface translations | Not reviewed by native speakers |
 | Noise and accents | Not measured |
-| Gemini after the December voice fixes | Tested with a simulated Gemini session only, not with the paid service |
+| The Google agent after the 13 December update | One voice run on the public site used real Gemini Live, but backend rules prepared the proposal. The agent itself has not been seen on this version |
 | Search by meaning with real embeddings | No quality score. The measured results are for keyword search |
 | Screen readers | Not tested with a person. Automated checks and keyboard tests only |
 | Phones | Pages adapt, but the 3D world is designed for a laptop |
@@ -25,7 +25,8 @@ Updated 13 December 2026. Earlier versions of this list are in the Git history.
 
 **Voice and agent**
 
-- A full agent run on Google Agent Runtime took 81 to 91 seconds in the two recorded runs. Offline rules and overview questions answer in well under a second.
+- A full agent run on Google Agent Runtime took 33, 81 and 91 seconds in the three recorded public runs. That is too few for an average or a percentile. Offline rules and overview questions answer in well under a second.
+- For speed, the public demo lets backend rules prepare the proposal when the machine is clear. The Google agent is then called only when it is not.
 - After a browser reconnect a new voice session starts. Saved proposals remain, but the conversation itself is not restored.
 - The free hosting plan sleeps when idle, so the first request can take up to a minute.
 

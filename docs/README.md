@@ -20,12 +20,11 @@
 
 ## Security and accessibility
 
-- [Security findings](security/SECURITY_FINDINGS.md) and [evidence](security/EVIDENCE_MATRIX.md)
+- [Security findings](security/SECURITY_FINDINGS.md)
 - [Deployment security](security/DEPLOYMENT_SECURITY.md) and [logs and metrics](security/OBSERVABILITY.md)
 - [Accessibility checklist](security/ACCESSIBILITY_CHECKLIST.md) and [automated scan](evidence/ACCESSIBILITY_REPORT.md)
 
 ## Reports
 
-- [Final upgrade report](reports/FINAL_UPGRADE_REPORT.md), December 2026
+- [Submission check](evidence/FINAL_SUBMISSION_VERIFICATION.md): tests, claims and cost estimate
 - [Voice test report](VOICE_TEST_REPORT.md)
-- [Docker run](evidence/DOCKER_RUN.md)

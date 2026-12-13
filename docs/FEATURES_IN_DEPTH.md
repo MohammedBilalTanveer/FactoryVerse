@@ -170,7 +170,7 @@ Notes:
 | Service identity | `Authorization: Bearer $SERVICE_API_TOKEN` acts as role `AGENT`. Writes require `X-On-Behalf-Of: <userId>` naming an active user; audit rows record `actor=<user>, actorRole=AGENT`. `/api/internal/*` accepts only the service token |
 | WebSockets | The JWT is passed as `?token=` (browsers cannot set headers on WebSockets). A bad token closes with code 4401. Note that a token in a query string can appear in server access logs |
 | Authorisation | Section 2.2–2.4. Backend authoritative; UI gating is cosmetic |
-| LLM authority | No LLM decides priority, approval need, numbers, confirmation, approval, commit, layout publication or document approval. The agent has 12 tools (reads + report fault + proposal); confirm/cancel/supersede are executed by the gateway with the worker's JWT after an affirmative utterance (section 10) |
+| LLM authority | No LLM decides priority, approval need, numbers, confirmation, approval, commit, layout publication or document approval. The agent has 13 tools (reads + report fault + proposal); confirm/cancel/supersede are executed by the gateway with the worker's JWT after an affirmative utterance (section 10) |
 | Confirmation tokens | Random 32-byte URL-safe, single-use, only the SHA-256 is stored, 30-minute TTL, constant-time compare |
 | Idempotency | `Idempotency-Key` on state-changing POSTs; layout publish and rollback **require** it (400 otherwise) |
 | Concurrency | Row locks and a `version` counter on work orders; `If-Match: <draftVersion>` (428 when missing, 409 `DRAFT_VERSION_CONFLICT` when stale) on the layout draft; partial unique indexes for one draft and one current revision per site |
@@ -946,7 +946,7 @@ Two independent choices:
 
 | Backend | Selected (in `auto`) when | Notes |
 |---|---|---|
-| `AGENT_RUNTIME` | `AGENT_RUNTIME_RESOURCE_NAME` is set | Remote ADK app on Agent Runtime. Only this may be called "deployed agent". Deployed 2026-12-06 (see docs/AGENT_RUNTIME_DEPLOYMENT.md); the public backend does not use it yet |
+| `AGENT_RUNTIME` | `AGENT_RUNTIME_RESOURCE_NAME` is set | Remote ADK app on Agent Runtime. Only this may be called "deployed agent". Deployed 2026-12-06; the public backend is configured to use it (see docs/AGENT_RUNTIME_DEPLOYMENT.md §7) |
 | `LOCAL_ADK` | Gemini credentials **and** `GEMINI_AGENT_MODEL` | `google.adk.runners.Runner` with an in-memory session service; a fresh ADK session per workflow run so corrections never inherit stale evidence |
 | `OFFLINE_RULES` | neither | Deterministic orchestrator, no LLM |
 
@@ -1044,7 +1044,7 @@ The gateway relays status changes only for work orders created in the session, a
 
 ### 10.10 Agent tools, location awareness and guardrails
 
-**The 12 ADK tools** (`services/agent/tools.py`; all go through the REST API with the service token and `X-On-Behalf-Of`): `find_asset`, `get_asset_details`, `get_asset_location`, `get_factory_zone`, `get_machine_telemetry`, `get_maintenance_history`, `get_open_work_orders`, `search_maintenance_sop`, `check_spare_parts`, `report_fault`, `create_maintenance_proposal`, `get_work_order_status`. There is deliberately no tool that confirms, approves, rejects, commits, cancels, publishes or edits anything, and none that manages knowledge documents or the layout (`NEVER_FOR_AGENT`, section 2.2).
+**The 13 ADK tools** (`services/agent/tools.py`; all go through the REST API with the service token and `X-On-Behalf-Of`): `find_asset`, `get_asset_details`, `get_asset_location`, `get_factory_zone`, `get_machine_telemetry`, `get_maintenance_history`, `get_open_work_orders`, `search_maintenance_sop`, `check_spare_parts`, `report_fault`, `create_maintenance_proposal`, `get_work_order_status` and the combined `gather_evidence`. There is deliberately no tool that confirms, approves, rejects, commits, cancels, publishes or edits anything, and none that manages knowledge documents or the layout (`NEVER_FOR_AGENT`, section 2.2).
 
 **Location awareness (multi-floor).** `get_asset_location` returns `location {building, floor, space, zone}` and a `locationText` (for example "First Floor, Testing Room"); a missing level is returned as null and never guessed. Asset detail carries the hierarchy (`hierarchy.floor.floorNumber`, `hierarchy.space`) and `/api/assets/resolve` finds machines added through a publish, including aliases such as "test room CNC" for CNC-C03. Navigation requests from voice use the same route API, so a request for a machine on another floor yields a route with stair/lift segments. **That voice path was not exercised live** (section 16.2).
 
@@ -1652,7 +1652,7 @@ Every reported result states which type produced it and results are never merged
 | `API-INTEGRATION` | FastAPI TestClient against real PostgreSQL (`factoryverse_test`) |
 | `MOCKED-AI` | Gemini / ADK / Agent Runtime replaced by fakes |
 | `OFFLINE-RULES` | Whole workflow through the deterministic offline orchestrator |
-| `TYPED-LIVE`, `MIC-LIVE`, `CLOUD-RUNTIME` | Real Gemini text, real microphone to Gemini Live, real deployed Agent Runtime (none run) |
+| `TYPED-LIVE`, `MIC-LIVE`, `CLOUD-RUNTIME` | Real Gemini text, real microphone to Gemini Live, real deployed Agent Runtime (later runs are in `AGENT_RUNTIME_DEPLOYMENT.md` and `VOICE_TEST_REPORT.md`) |
 | `BROWSER-E2E` | Real browser against the running frontend and backend |
 
 Commands: `cd backend; ..\.venv\Scripts\python -m pytest` · `.venv\Scripts\python -m pytest services` · `cd frontend; npx vitest run; npx tsc -b --noEmit; npm run build`.
@@ -1700,7 +1700,7 @@ What the backend suites cover (`backend/tests`): migrations up/down/up on an emp
 The authoritative list is `KNOWN_LIMITATIONS.md`. Summary by theme:
 
 * **Simulated or sample:** all telemetry and analytics, maintenance history, spare parts, SOP text; the worker position equals the camera position.
-* **Not run:** Gemini Live, a real ADK model, Agent Runtime, hybrid retrieval, multilingual voice, latency, Docker.
+* **Not run:** hybrid retrieval with real embeddings, multilingual voice, latency percentiles. Gemini Live, the agent on Agent Runtime and Docker have run since; see `AGENT_RUNTIME_DEPLOYMENT.md` and `VOICE_TEST_REPORT.md`.
 * **Layout and Studio:** rectangles only, no building rotation, no building creation, no zone editing, **no nav-node/edge editing** (stairs/lifts drawn in the Studio need graph links supplied through the API), published walls cannot be archived, moving a machine across rooms does not reassign its space, `allowOverlap` on machines is not persisted by the contract, route graph is independent of walls.
 * **Knowledge:** no OCR, DOCX page numbers approximate, PDF heading detection heuristic, native-script Kannada/Hindi query words are not translated for keyword search, the golden set is only 20 cases, seeded documents have no stored file.
 * **3-D:** hiding the ground floor leaves the legacy roof/ground shell; shafts do not cut the upper slab; labels are not occlusion-culled; floor view state is page-local.
@@ -1725,7 +1725,7 @@ Multi-floor model and floor-aware 3-D, Configuration Studio, knowledge library w
 * Frontend on Vercel (or the Render static site): `VITE_API_BASE_URL` and `VITE_WS_BASE_URL` are build-time values; the backend `CORS_ORIGINS` must list the frontend origin.
 
 ### 18.3 Google Agent Runtime
-The Factory Operations Agent (ADK, 12 tools, none of which can approve, reject, commit or publish) is deployed to Google Agent Runtime (resource `projects/937294182605/locations/asia-south1/reasoningEngines/5203882981147541504`, runtime identity `factoryverse-agent-runtime`, token from Secret Manager, model called at location `global`). The backend invokes it over plain HTTPS (`services/agent/remote_runtime.py`) when `AGENT_BACKEND_MODE=agent_runtime`; `services/agent/invoker.py` never silently falls back to another backend. Measured from a laptop: about 41 to 56 s per workflow (5 of 5 real runs succeeded). The Render backend needs Google credentials (`GOOGLE_APPLICATION_CREDENTIALS` secret file) to call it; until that is set and the chain is repeated from Render, do not say the public app uses it. Full detail: `docs/AGENT_RUNTIME_DEPLOYMENT.md`.
+The Factory Operations Agent (ADK, 13 tools, none of which can approve, reject, commit or publish) is deployed to Google Agent Runtime (resource `projects/937294182605/locations/asia-south1/reasoningEngines/5203882981147541504`, runtime identity `factoryverse-agent-runtime`, token from Secret Manager, model called at location `global`). The backend invokes it over plain HTTPS (`services/agent/remote_runtime.py`) when `AGENT_BACKEND_MODE=agent_runtime`; `services/agent/invoker.py` never silently falls back to another backend. Measured from a laptop: about 41 to 56 s per workflow (5 of 5 real runs succeeded). The Render backend got its Google credentials later that day and the chain was repeated from there (section 22.3). Full detail: `docs/AGENT_RUNTIME_DEPLOYMENT.md`.
 
 ### 18.4 3-D camera and floor fixes
 Bugs reproduced in the app and fixed in `scene/camera/CameraRig.tsx`, with pure helpers in `scene/utils/floors.ts` (`exploreFloorPose`, `floorBand`; unit tests in `scene/__tests__/floors.test.ts`):
@@ -1811,7 +1811,7 @@ FactoryVerse is a prototype web application for a plant with a ground floor and 
 1. **Authentication and roles**: one-click demo sign-in for five people (operator Ravi Kumar, technician Anita Rao, supervisor Meera Iyer, manager Arjun Shetty, plant admin Vikram Nair), JWT access tokens, server-side permission matrix (`backend/app/core/permissions.py`, mirrored in `frontend/src/utils/roles.ts`), account switching in the top bar, sign out. Demo login is disabled when the app is production-like.
 2. **3-D Factory World**: procedural machines and architecture in React Three Fiber, outdoor environment assets, floor selector (ALL, Ground, First), Normal / Cutaway / Exploded views, per-floor hide toggles, room focus, three camera modes (Overview, Explore with WASD and Q/E, Inspect) plus guided navigation that flies the camera along a computed route including stairs and lift between floors, minimap, labels, status colours, selection outline, quality tiers with adaptive performance.
 3. **Asset directory and panels**: machine list by zone, search (Ctrl+K), asset drawer with status, telemetry with history, maintenance history, spare parts, and "Report a fault".
-4. **Voice and agent workflow**: voice dock with push-to-talk or continuous mic, typed input, language selection, live captions, tool-call activity feed, latency marks; backend voice gateway at `/ws/voice` (Gemini Live when configured, otherwise typed offline mode); agent modes `AGENT_RUNTIME` (deployed Google Agent Runtime), `LOCAL_ADK`, `OFFLINE_RULES`; 12 agent tools; idempotent writes; duplicate-open-work-order guard; correction ("supersede") flow.
+4. **Voice and agent workflow**: voice dock with push-to-talk or continuous mic, typed input, language selection, live captions, tool-call activity feed, latency marks; backend voice gateway at `/ws/voice` (Gemini Live when configured, otherwise typed offline mode); agent modes `AGENT_RUNTIME` (deployed Google Agent Runtime), `LOCAL_ADK`, `OFFLINE_RULES`; 13 agent tools; idempotent writes; duplicate-open-work-order guard; correction ("supersede") flow.
 5. **Work orders**: state machine proposal, worker confirmation (token with expiry, asset check), supervisor approval or rejection, commit, progress by technicians, cancel; requests list with filters (Maintenance page); notifications through a realtime event stream.
 6. **Approvals** (supervisor, manager): queue with pending count badge, decision with reason, history, audit view.
 7. **Inventory**: spare parts, stock, reservations used by proposals.
@@ -1830,13 +1830,13 @@ FactoryVerse is a prototype web application for a plant with a ground floor and 
 | Backend API, state machine, RBAC, layout lifecycle | pytest (183 passed in the main run; security and RAG folders run separately) against real PostgreSQL |
 | Agent services | 113 pytest tests (mocked AI and offline rules) |
 | Deployed agent works with real Gemini and real tools | 5 of 5 real runs from a laptop, 41 to 56 s each |
-| Public Render backend invokes the deployed agent | **Not yet demonstrated**: `/api/health` reports `AGENT_RUNTIME` and the gateway selects it, but the first attempt from Render returned "agent unavailable"; cause not yet identified (Render logs needed) |
+| Public Render backend invokes the deployed agent | Demonstrated later on 6 December 2026, see section 22.3 |
 | 3-D camera fixes (ALL while exploring, First Floor walk-through, floor band) | reproduced and checked in the in-app browser; unit tests for the pose helpers; frame rate not re-measured |
 | Responsive top bar and account menu | checked in the browser pane at about 634 px and desktop width |
 | Interface languages | unit tests on dictionaries only; not looked at in a browser per language |
 
 ### 21.4 Not verified (do not credit)
-Real microphone input and Gemini Live end to end, hybrid semantic retrieval, Kannada/Hindi spoken accuracy, voice latency (the deployed agent alone takes about 50 s), frame rate after the multi-floor work, screen-reader behaviour, Docker, phone layouts, translation quality, and the agent running from the public Render backend.
+Real microphone input and Gemini Live end to end, hybrid semantic retrieval, Kannada/Hindi spoken accuracy, voice latency (the deployed agent alone takes about 50 s), frame rate after the multi-floor work, screen-reader behaviour, Docker, phone layouts and translation quality.
 
 ### 21.5 Known design limits
 Prototype scope: simulated data, rectangles-only layout editing, no building rotation, demo authentication, WebSocket tokens in the query string (disabled by `WS_ALLOW_QUERY_TOKEN=false` on Render), free-tier hosting cold starts. See section 17 and `docs/KNOWN_LIMITATIONS.md`.

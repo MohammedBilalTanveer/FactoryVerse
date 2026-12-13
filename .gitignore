@@ -52,6 +52,7 @@ docs/reports/REPOSITORY_SIZE_REPORT.md
 
 # demo video sources, recordings and local demo data
 video-production/
+video/
 scripts/showcase_seed.py
 
 # editor tooling

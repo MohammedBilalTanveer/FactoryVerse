@@ -13,7 +13,7 @@ A worker on a factory floor has their hands full when a machine fails. Reporting
 | Capability | What the project does | Code | Tests |
 |---|---|---|---|
 | **Voice-driven** | Two-way speech through Gemini Live, with interruption, push-to-talk and a text alternative | `services/voice/`, `frontend/src/features/voice-ui/` | `test_gateway_live.py`, `test_voice_single_response.py`, `useVoiceSession.test.tsx` |
-| **Agentic** | A Google ADK agent chooses among 12 tools to find the machine, gather evidence and propose work | `services/agent/agent.py`, `tools.py` | `test_agent_unit.py`, `test_invoker.py` |
+| **Agentic** | A Google ADK agent chooses among 13 tools to find the machine, gather evidence and propose work | `services/agent/agent.py`, `tools.py` | `test_agent_unit.py`, `test_invoker.py` |
 | **Workflow automation** | Report → evidence → proposal → confirmation → approval → work order, with stock reservation | `backend/app/services/work_order_service.py` | `test_work_orders.py`, `test_workflow_integrity.py` |
 | **Grounded answers** | Proposals cite approved procedures by version and section. If none is found, the assistant says so | `backend/app/services/knowledge/` | `backend/tests/rag/` |
 | **Human control** | The worker confirms, a different supervisor approves. The agent has no tool to do either | `confirmation_validator.py`, role checks | `backend/tests/security/`, `test_workflow_integrity.py` |
@@ -25,9 +25,9 @@ A worker on a factory floor has their hands full when a machine fails. Reporting
 
 | Technology | Use | State |
 |---|---|---|
-| Gemini Live API | Speech in and out, choosing tools | Works; tested with synthetic speech in a real browser, not yet with a person at a microphone |
+| Gemini Live API | Speech in and out, choosing tools | Works on the public site: voice runs on 7, 8 and 13 December 2026. The first used synthesised speech; the microphone of the other two was not recorded |
 | Google ADK | The operations agent | Works with a real model |
-| Google Agent Runtime | Hosts the deployed agent | Two complete runs from the public app on 6 December 2026, 81 and 91 seconds each |
+| Google Agent Runtime | Hosts the deployed agent | Three complete runs from the public backend: two typed on 6 December 2026 (81 and 91 seconds) and one spoken on 7 December (33 seconds). For speed, backend rules answer when the machine is clear, as in the voice runs of 8 and 13 December |
 | Gemini embeddings | Search by meaning in the knowledge library | Optional; the app uses keyword search when it is not available |
 
 ## Why the AI model is not in charge

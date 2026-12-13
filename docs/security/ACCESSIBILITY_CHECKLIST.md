@@ -1,6 +1,6 @@
 # Manual accessibility checklist (NOT RUN by automation)
 
-The axe scan (`frontend/e2e/accessibility.e2e.ts`) is only the automated part. Record device, browser, assistive tech and date for each run in `EVIDENCE_MATRIX.md` §2.
+The axe scan (`frontend/e2e/accessibility.e2e.ts`) is only the automated part. Record device, browser, assistive tech and date for each run in this file.
 
 ## Keyboard only (no mouse)
 - [ ] Skip link works; tab order follows the visual order on every page.

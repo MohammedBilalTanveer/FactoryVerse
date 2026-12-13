@@ -1,5 +1,7 @@
 # Automated accessibility scan
 
+This is a result of automated checks, not a statement that the app conforms to WCAG.
+
 13 December 2026, axe-core, WCAG 2.0, 2.1 and 2.2 at levels A and AA, production build.
 
 | Page | Violations before | Violations now |

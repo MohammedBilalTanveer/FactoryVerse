@@ -1,17 +1,23 @@
 # Agent Runtime deployment (Factory Operations Agent)
 
-Status on 2026-12-06.
+Status on 13 December 2026.
 
 | Item | State |
 |---|---|
 | Agent deployed to Google Agent Runtime | **DONE (CLOUD-RUNTIME, real)** |
 | Deployed agent executes with real Gemini and real tool calls to the public FactoryVerse backend | **DONE (5 real runs, 5 succeeded)** |
 | `AgentInvoker` in `agent_runtime` mode invokes the deployed agent (from the developer machine) | **DONE** |
-| The **public Render backend** invokes the deployed agent | **NOT DONE: blocked, Render has no Google credentials (see §7)** |
+| The **public Render backend** invokes the deployed agent | **DONE: two typed runs on 6 December and one spoken run on 7 December 2026 (see §7)** |
+| Public mode, read on 13 December from `/api/health` and from a live session | `AGENT_RUNTIME`; `GEMINI_LIVE` with `gemini-3.8-live` |
+| A voice fault report on the public site after the 13 December update | **DONE** (`MR-000003`, 23:00 IST; approved at 23:26, `WO-2026-000003` created). Backend rules prepared the proposal, not the deployed agent |
+| The deployed agent, called from the public site after the 13 December update | **NOT SEEN in the logs** |
 | Browser E2E against the remote runtime | **NOT RUN** |
-| Real microphone / Gemini Live in front of the runtime | **NOT RUN** |
+| Gemini Live in front of the runtime | **DONE once (7 December), with synthesised speech through a virtual microphone** |
+| A person at a real microphone | The owner reports a spoken test on 13 December. The log confirms voice input but not the kind of microphone |
 
-Do not describe the public app as "using the deployed agent" until §7 is resolved and §8 is repeated from Render.
+**Deployed is not the same as used for every request.** With `VOICE_FAST_PROPOSALS=true` the backend's own rules prepare the proposal when the machine is already clear, and the deployed agent is called only when it is not. The activity feed shows which one did the work. The setting was `false` during the recorded run of 7 December, so the agent did the work there. The voice runs of 8 and 13 December behaved as with `true`.
+
+The server log shows the difference. When the deployed agent works, its tool calls reach the backend from a Google Cloud address. When the rules work, they come from the backend host itself.
 
 ## 1. What is deployed
 
@@ -20,7 +26,7 @@ Do not describe the public app as "using the deployed agent" until §7 is resolv
 | Resource name (from Google's create response) | `projects/937294182605/locations/asia-south1/reasoningEngines/5203882981147541504` |
 | Project / runtime region | `factoryverse` / `asia-south1` |
 | Display name | `factoryverse-factory-operations-agent` |
-| Framework | Google ADK, 12 tools (`services/agent/tools.py`), same agent as local mode |
+| Framework | Google ADK, 13 tools (`services/agent/tools.py`): 12 single-purpose tools and the combined `gather_evidence`. Same agent as local mode |
 | Model / model location | `gemini-3.8-flash` called from location **`global`** (it returns 404 in `asia-south1` and `us-central1` for this project) |
 | Runtime identity | dedicated service account `factoryverse-agent-runtime@factoryverse.iam.gserviceaccount.com` (roles: `aiplatform.user`, `logging.logWriter` only) |
 | Secret | `SERVICE_API_TOKEN` is a Secret Manager reference (`factoryverse-service-api-token`, `latest`); the value is never in code, Git or logs |
@@ -42,7 +48,7 @@ Package contents (staged to `infra/agent-runtime/.build`, nothing else): `servic
 
 | Property | Evidence |
 |---|---|
-| Agent cannot approve/reject/confirm/commit/publish/roll back | the 12 tools contain none of these (test: `services/tests`, exact tool set); backend refuses role AGENT for these (`backend/tests/security`, RBAC matrix) |
+| Agent cannot approve/reject/confirm/commit/publish/roll back | the 13 tools contain none of these (test: `services/tests`, exact tool set); backend refuses role AGENT for these (`backend/tests/security`, RBAC matrix) |
 | Operator cannot approve | real call to the hosted API: `POST /api/work-orders/{id}/approve` as OPERATOR → **403** (2026-12-06) |
 | `X-On-Behalf-Of` cannot impersonate arbitrary users | real call: unknown user → FORBIDDEN (above); backend tests for the service token |
 | Credentials never in the browser | the browser only holds its own JWT; the service token is server-side only |
@@ -80,7 +86,7 @@ $env:AGENT_RUNTIME_RESOURCE_NAME='projects/937294182605/locations/asia-south1/re
 
 Notes: the old `vertexai.agent_engines.create()` style is obsolete; this SDK version needs `vertexai.Client(...).agent_engines.create(agent=AdkApp(...), config=...)` (it prints a deprecation notice; `agentplatform.Client` has no `agent_engines` yet). The backend calls the runtime over plain HTTPS (`services/agent/remote_runtime.py`) because importing the SDK costs about 220 MB (measured 14 → 305 MB working set), which does not fit a 512 MB host.
 
-## 5. Tests and results
+## 5. Tests and results (6 December 2026)
 
 | Test | Label | Result |
 |---|---|---|
@@ -110,18 +116,32 @@ Failure rate: 5 real runs, 5 succeeded (n = 5; too small for a rate).
 
 This is **not** sub-second and is slow for a voice conversation. Offline rules mode answers in about a second. The gateway timeout for this backend is 150 s (`VOICE_AGENT_RUNTIME_TIMEOUT_SECONDS`).
 
-## 7. Open blocker: the Render backend cannot authenticate to Google
+## 7. The public backend and Google credentials
 
-The public backend must call `…-aiplatform.googleapis.com` with Google credentials. Creating a service-account JSON key is **blocked by the project policy** `constraints/iam.disableServiceAccountKeyCreation` (enforced). The invoker service account `factoryverse-agent-invoker@factoryverse.iam.gserviceaccount.com` (role `aiplatform.user`) exists. Options (owner decision):
+The first attempts from Render failed because the host had no Google credentials. This was fixed on 6 December 2026 with a key for the invoker service account, stored as a Render secret file and named in `GOOGLE_APPLICATION_CREDENTIALS`. The backend also has `AGENT_BACKEND_MODE` and `AGENT_RUNTIME_RESOURCE_NAME` set. `render.yaml` still starts a new installation in `offline` mode, which needs no Google account.
 
-1. Allow key creation for this project only, create one key for the invoker account, upload it to Render as a Secret File and set `GOOGLE_APPLICATION_CREDENTIALS`; delete the key after the event.
-2. A small Cloud Run relay that holds the identity (no keys).
+Runs recorded from the public backend:
 
-Then set on Render: `AGENT_BACKEND_MODE=agent_runtime`, `AGENT_RUNTIME_RESOURCE_NAME=<§1>`, `GOOGLE_APPLICATION_CREDENTIALS=<path>`, and repeat §5's full chain **from the Render backend** (the voice gateway's `session.ready` must report `agentBackend: AGENT_RUNTIME`). Until then keep `AGENT_BACKEND_MODE=offline`.
+| Date | Input | Machine | Report to proposal | Result |
+|---|---|---|---|---|
+| 6 December | Typed | CNC Milling Centre A | 90.7 s, from a cold start | HIGH priority; operator refused (403), supervisor approved |
+| 6 December | Typed | Hydraulic Press Station | 81.1 s | MEDIUM priority; confirmed and approved |
+| 7 December | Synthesised speech through Gemini Live | CNC Milling Centre A | 32.6 s | `WO-2026-000001` created after confirmation and approval |
+
+Two later voice runs on the public site used the rules, not the agent:
+
+| Date (IST) | Machine | Start to saved proposal | Result |
+|---|---|---|---|
+| 8 December, 01:17 | CNC Turning Centre B | about 19 s | MEDIUM priority; confirmed by voice; `WO-2026-000002` created without approval, as the rules allow |
+| 13 December, 23:00 | Robotic Welding Cell | about 15 s | HIGH priority; confirmed by voice; approved by the supervisor at 23:26; `WO-2026-000003` created |
+
+A third typed run on 6 December was started, but its result was not captured, so it is not counted.
+
+Still to do by the owner: delete the invoker key after the event, or replace it with an identity that needs no key.
 
 ## 8. Remaining limitations
 
-* The public backend does not yet invoke the runtime (§7).
+* Only three agent runs from the public backend are recorded (32.6, 81.1 and 90.7 s). That is too few for a success rate or a latency percentile.
 * Runtime free-tier-style limits: cold start and ~50 s workflows make voice turns slow; consider reducing model turns (a shorter prompt, parallel tool calls are already used) before relying on it live.
 * The deployed Python package is pinned to the exact SDK versions above; a redeploy is needed after any change to `services/agent/*`.
 * `SERVICE_API_TOKEN` rotation requires updating the secret and redeploying (`latest` is resolved at deploy time).
