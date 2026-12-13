@@ -12,12 +12,7 @@ import { createContext, useContext, useEffect, useRef, useSyncExternalStore, typ
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { RenderQuality } from '@/types/spatial';
-import { LABEL_BUDGET, labelOccludedBySlab, selectVisibleLabels, type LabelCandidate, type SlabOccluder } from '../utils/labels';
-
-/** Screen-space safe margins (px, canvas-relative) that scene labels must not enter. */
-const TOP_SAFE_CENTRE = 150; // below camera-mode switch + floor selector
-const TOP_SAFE_EDGE = 40;
-const LEFT_SAFE = 420; // pinned (selected) card stays right of the asset explorer
+import { LABEL_BUDGET, labelOccludedBySlab, selectVisibleLabels, placeLabel, type ScreenBox, type LabelCandidate, type SlabOccluder } from '../utils/labels';
 
 export interface LabelEntry {
   id: string;
@@ -71,11 +66,12 @@ export function LabelLayerDom({ store }: { store: LabelStore }) {
       {[...store.entries.values()].map((e) => (
         <div
           key={e.id}
+          data-scene-label={e.id}
           ref={(el) => {
             if (el) store.els.set(e.id, el);
             else store.els.delete(e.id);
           }}
-          style={{ position: 'absolute', left: 0, top: 0, display: 'none', willChange: 'transform' }}
+          style={{ position: 'absolute', left: 0, top: 0, width: 'max-content', visibility: 'hidden' }}
         >
           {e.content}
         </div>
@@ -117,7 +113,7 @@ export function Label3D({
 /** Projects the registered anchors each frame and applies the culling rules. Render inside the <Canvas>. */
 export function LabelProjector({ quality }: { quality: RenderQuality }) {
   const store = useContext(Ctx);
-  const { camera, size } = useThree();
+  const { camera, size, gl } = useThree();
   const tmp = useRef({ w: new THREE.Vector3(), p: new THREE.Vector3(), last: new WeakMap<HTMLElement, string>(), n: 0 });
   useFrame(() => {
     if (!store) return;
@@ -139,33 +135,34 @@ export function LabelProjector({ quality }: { quality: RenderQuality }) {
         occluded: !e.pinned && labelOccludedBySlab(camera.position, t.w, store.slabs),
       });
     }
-    const show = selectVisibleLabels(cands, LABEL_BUDGET[quality]);
-    store.shown = show.size;
-    for (const c of cands) {
+    // Read all geometry before writing transforms. Hidden tags retain their natural dimensions.
+    const origin = gl.domElement.getBoundingClientRect();
+    const occupied: ScreenBox[] = [];
+    for (const panel of document.querySelectorAll('[data-map-overlay]')) {
+      const r = panel.getBoundingClientRect();
+      if (r.width && r.height) occupied.push({ left: r.left - origin.left, right: r.right - origin.left,
+        top: r.top - origin.top, bottom: r.bottom - origin.top });
+    }
+    const positions = new Map<string, ScreenBox>();
+    selectVisibleLabels(cands, LABEL_BUDGET[quality], (c) => {
       const el = store.els.get(c.id);
-      if (!el) continue;
-      if (!show.has(c.id)) {
-        if (t.last.get(el) !== 'off') {
-          el.style.display = 'none';
-          t.last.set(el, 'off');
-        }
-        continue;
-      }
-      let x = Math.round((c.ndcX * 0.5 + 0.5) * size.width);
-      let y = Math.round((-c.ndcY * 0.5 + 0.5) * size.height);
-      // Keep labels out of the toolbars: the camera-mode and floor selectors sit centred at the top, the
-      // asset explorer panel on the left. Anchored labels slide just clear of them instead of hiding under them.
-      const centred = Math.abs(x - size.width / 2) < 340;
-      const minY = centred ? TOP_SAFE_CENTRE : TOP_SAFE_EDGE;
-      if (y < minY) y = minY;
-      if (c.pinned && x < LEFT_SAFE) x = LEFT_SAFE;
-      const key = `${x},${y}`;
-      if (t.last.get(el) !== key) {
-        el.style.display = '';
-        el.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%)`;
-        el.style.zIndex = String(Math.max(1, Math.round(1000 - c.distance)) + (c.pinned ? 1000 : 0));
-        t.last.set(el, key);
-      }
+      if (!el) return false;
+      const x = (c.ndcX + 1) * size.width / 2;
+      const y = (1 - c.ndcY) * size.height / 2;
+      const box = placeLabel(x, y, el.offsetWidth, el.offsetHeight, size, occupied, !!c.pinned);
+      if (!box) return false;
+      positions.set(c.id, box);
+      occupied.push(box);
+      return true;
+    });
+    store.shown = positions.size;
+    for (const [id, el] of store.els) {
+      const box = positions.get(id);
+      const key = box ? `${box.left},${box.top}` : 'off';
+      if (t.last.get(el) === key) continue;
+      el.style.visibility = box ? 'visible' : 'hidden';
+      if (box) el.style.transform = `translate3d(${box.left}px,${box.top}px,0)`;
+      t.last.set(el, key);
     }
   });
   return null;

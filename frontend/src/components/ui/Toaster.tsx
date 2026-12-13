@@ -29,7 +29,7 @@ function ToastItem({ t }: { t: Toast }) {
 export function Toaster() {
   const toasts = useToastStore((s) => s.toasts);
   return (
-    <div aria-live="polite" role="status" className="pointer-events-none fixed top-[6.5rem] left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-2">
+    <div data-map-overlay aria-live="polite" role="status" className="pointer-events-none fixed top-[6.5rem] left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-2">
       {toasts.map((t) => (
         <ToastItem key={t.id} t={t} />
       ))}

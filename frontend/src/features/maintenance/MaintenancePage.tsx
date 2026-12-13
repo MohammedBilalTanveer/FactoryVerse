@@ -75,7 +75,7 @@ function WorkOrdersTable({ selectedId, onSelect }: { selectedId: string | null; 
             title="No work orders match these filters"
             body="Report a fault from an asset in the Factory World or by voice."
             action={
-              <Link to="/" className={clsx('inline-flex h-8 items-center rounded-lg border border-accent-500 bg-accent-600 px-3 text-[13px] font-medium text-white hover:bg-accent-500', focusRing)}>
+              <Link to="/" className={clsx('inline-flex h-8 items-center rounded-lg border border-accent-400 bg-accent-400 px-3 text-[13px] font-medium text-graphite-950 hover:bg-accent-500', focusRing)}>
                 Open Factory World
               </Link>
             }

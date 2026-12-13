@@ -3,8 +3,8 @@
     RUN_LIVE_GEMINI=1 pytest tests/rag/test_live_hybrid_eval.py -s
 
 Reads the Gemini settings from the repo-root .env (last occurrence of a duplicated key wins; the file is never
-modified) and uses the SAME credential path as the application (embeddings.auth_mode(): Vertex AI + ADC when
-GOOGLE_GENAI_USE_VERTEXAI is true and a project is set, otherwise the Developer API key). It embeds the seeded SOP
+modified) and uses the SAME credential path as the application (embeddings.auth_mode(): GEMINI_AUTH_MODE
+when set, else the GOOGLE_GENAI_USE_VERTEXAI flag). It embeds the seeded SOP
 chunks, sweeps SEMANTIC_MIN, and writes backend/tests/rag/live_eval_report.md (or $RAG_EVAL_OUT) with the real numbers.
 RAG-EVAL label: real embeddings. The threshold is chosen on the dev + baseline cases only; the held-out cases are
 reported separately at that threshold.
@@ -52,6 +52,8 @@ def test_live_hybrid_eval(database, monkeypatch):
     assert model and (key or env.get("GOOGLE_CLOUD_PROJECT")), ".env must define GEMINI_EMBEDDING_MODEL and a credential path"
     monkeypatch.setenv("GEMINI_API_KEY", key)
     monkeypatch.setenv("GEMINI_EMBEDDING_MODEL", model)
+    monkeypatch.setenv("GEMINI_AUTH_MODE", env.get("GEMINI_AUTH_MODE", "auto"))
+    monkeypatch.setenv("GEMINI_EMBEDDING_LOCATION", env.get("GEMINI_EMBEDDING_LOCATION", ""))
     monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", env.get("GOOGLE_GENAI_USE_VERTEXAI", "false"))
     monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", env.get("GOOGLE_CLOUD_PROJECT", ""))
     monkeypatch.setenv("GOOGLE_CLOUD_LOCATION", env.get("GOOGLE_CLOUD_LOCATION", "us-central1"))

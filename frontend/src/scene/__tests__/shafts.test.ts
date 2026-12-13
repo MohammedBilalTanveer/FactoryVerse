@@ -4,7 +4,7 @@ import { multiFloorAssets, multiFloorLayout, FIRST_FLOOR_ID } from '@/test/fixtu
 import { plateGeometry } from '../architecture/levels';
 import { floorContentHash, legacyShellVisible, visibleFloorIds } from '../utils/floors';
 import { HEADROOM_M, pointInRect, shaftOpenings, stairRun } from '../utils/shafts';
-import { labelOccludedBySlab, selectVisibleLabels } from '../utils/labels';
+import { labelOccludedBySlab, placeLabel, selectVisibleLabels } from '../utils/labels';
 import { seedAssets, seedLayout } from '../dev/adapter';
 
 const layout = multiFloorLayout(multiFloorAssets());
@@ -96,6 +96,23 @@ describe('label culling', () => {
   it('keeps the highest priority labels within the budget', () => {
     const items = [1, 2, 3, 4].map((p) => ({ ...base, id: `l${p}`, priority: p }));
     expect([...selectVisibleLabels(items, 2)].sort()).toEqual(['l3', 'l4']);
+  });
+  it('keeps the microphone clear and gives a selected machine first choice of free space', () => {
+    const viewport = { width: 360, height: 400 };
+    const dock = { left: 5, top: 290, right: 355, bottom: 395 };
+    const selected = placeLabel(180, 290, 160, 60, viewport, [dock], true);
+    expect(selected).toEqual({ left: 100, top: 225, right: 260, bottom: 285 });
+    expect(placeLabel(180, 290, 80, 22, viewport, [dock], false)).toBeUndefined();
+    expect(placeLabel(130, 230, 80, 22, viewport, [dock, selected!], false)).toBeUndefined();
+    expect(placeLabel(180, 290, 160, 60, viewport, [], true)?.top).toBe(260);
+  });
+  it('skips blocked tags without spending the budget and rejects oversized cards', () => {
+    const tags = [
+      { ...base, id: 'blocked', priority: 10 }, { ...base, id: 'next' },
+      { ...base, id: 'selected', pinned: true },
+    ];
+    expect([...selectVisibleLabels(tags, 1, (l) => l.id !== 'blocked')]).toEqual(['selected', 'next']);
+    expect(placeLabel(30, 30, 240, 60, { width: 220, height: 140 }, [], true)).toBeUndefined();
   });
   it('a slab hides labels below it only for a camera above it', () => {
     const slabs = [{ y: 5, rect: [-48, -30, -8, 2] as [number, number, number, number] }];

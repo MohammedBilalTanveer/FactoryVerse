@@ -14,7 +14,7 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
 type Size = 'sm' | 'md';
 
 const VARIANT: Record<Variant, string> = {
-  primary: 'bg-accent-600 text-white border-accent-500 shadow-sm shadow-accent-600/20 hover:bg-accent-500 disabled:bg-graphite-700 disabled:border-graphite-600 disabled:text-graphite-400',
+  primary: 'bg-accent-400 text-graphite-950 border-accent-400 shadow-sm shadow-accent-600/20 hover:bg-accent-500 disabled:bg-graphite-700 disabled:border-graphite-600 disabled:text-graphite-400',
   secondary: 'bg-graphite-800 text-graphite-100 border-graphite-600 shadow-sm shadow-black/20 hover:bg-graphite-700 hover:border-graphite-500 disabled:text-graphite-400',
   ghost: 'bg-transparent text-graphite-200 border-transparent hover:bg-graphite-800 disabled:text-graphite-400',
   danger: 'bg-graphite-800 text-status-crit border-status-crit/60 hover:bg-status-crit/15 disabled:text-graphite-400 disabled:border-graphite-600',
@@ -305,31 +305,33 @@ export function Tabs<T extends string>({ value, onChange, items, className, labe
 }
 
 /** Segmented control (single choice). */
-export function Segmented<T extends string>({ value, onChange, items, label, className }: { value: T | null; onChange: (v: T) => void; items: { value: T; label: ReactNode; title?: string }[]; label: string; className?: string }) {
+export function Segmented<T extends string>({ value, onChange, items, label, className }: { value: T | null; onChange: (v: T) => void; items: { value: T; label: ReactNode; title?: string; disabled?: boolean }[]; label: string; className?: string }) {
   // radio group keyboard model: one tab stop, arrows move and select
+  const enabled = items.filter((it) => !it.disabled);
+  const stop = enabled.find((it) => it.value === value) ?? enabled[0];
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    const i = items.findIndex((it) => it.value === value);
+    const i = enabled.indexOf(stop);
     const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-    if (!step) return;
+    if (!step || !enabled.length) return;
     e.preventDefault();
-    const next = (Math.max(i, 0) + step + items.length) % items.length;
-    onChange(items[next].value);
-    e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+    const next = (i + step + enabled.length) % enabled.length;
+    onChange(enabled[next].value);
+    e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]:enabled')[next]?.focus();
   };
-  const stop = Math.max(0, items.findIndex((it) => it.value === value));
   return (
     <div role="radiogroup" aria-label={label} onKeyDown={onKeyDown} className={clsx('inline-flex rounded-md border border-graphite-600 bg-graphite-900 p-0.5', className)}>
-      {items.map((it, idx) => (
+      {items.map((it) => (
         <button
           key={it.value}
           type="button"
           role="radio"
           aria-checked={value === it.value}
-          tabIndex={idx === stop ? 0 : -1}
+          disabled={it.disabled}
+          tabIndex={it === stop ? 0 : -1}
           title={it.title}
           onClick={() => onChange(it.value)}
           className={clsx(
-            'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors',
+            'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',
             focusRing,
             value === it.value ? 'bg-graphite-700 text-graphite-100 shadow-sm' : 'text-graphite-400 hover:text-graphite-200',
           )}
@@ -349,20 +351,20 @@ const STAT_TEXT: Record<StatTone, string> = { default: 'text-graphite-100', ok: 
 /** Page title row: title, description, optional right-aligned actions, KPI strip and trailing content (tabs). */
 export function PageHeader({ title, description, actions, stats, children, className }: { title: string; description?: ReactNode; actions?: ReactNode; stats?: { label: string; value: ReactNode; tone?: StatTone }[]; children?: ReactNode; className?: string }) {
   return (
-    <header className={clsx('border-b border-graphite-700 bg-graphite-900/60 px-6 pt-4', children ? 'pb-0' : 'pb-4', className)}>
+    <header className={clsx('page-heading border-b border-graphite-700 px-4 pt-5 sm:px-6', children ? 'pb-0' : 'pb-4', className)}>
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight text-graphite-100">{title}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-graphite-100">{title}</h1>
           {description && <p className="mt-0.5 max-w-3xl text-[13px] text-graphite-400">{description}</p>}
         </div>
         {actions && <div className="flex items-center gap-2">{actions}</div>}
       </div>
       {stats && stats.length > 0 && (
-        <dl className="mt-3 flex flex-wrap gap-2.5 pb-3">
+        <dl className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-2 pb-2">
           {stats.map((st) => (
-            <div key={st.label} className="min-w-28 rounded-lg border border-graphite-700 bg-graphite-850/80 px-3 py-1.5">
+            <div key={st.label} className="min-w-0 rounded-lg border border-graphite-700 bg-graphite-900/80 px-3 py-2">
               <dt className="text-[12px] text-graphite-400">{st.label}</dt>
-              <dd className={clsx('text-lg leading-6 font-semibold tabular-nums', STAT_TEXT[st.tone ?? 'default'])}>{st.value}</dd>
+              <dd className={clsx('mt-1 text-xl leading-6 font-semibold tabular-nums', STAT_TEXT[st.tone ?? 'default'])}>{st.value}</dd>
             </div>
           ))}
         </dl>

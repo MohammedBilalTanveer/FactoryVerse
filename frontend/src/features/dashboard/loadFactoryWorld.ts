@@ -1,7 +1,7 @@
 /**
  * The 3-D world (three.js, postprocessing, procedural models) is the biggest chunk of the app. It is split
  * out, and fetched as early as possible: when the world page mounts (in parallel with the layout / asset
- * requests instead of after them) and while the sign-in screen is idle.
+ * requests instead of after them), or during idle time on the sign-in screen for a world route.
  */
 let pending: Promise<typeof import('@/scene/FactoryWorld')> | null = null;
 

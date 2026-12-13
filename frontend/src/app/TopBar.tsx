@@ -46,7 +46,7 @@ function NavItem({ to, label, badge }: { to: string; label: MessageKey; badge?: 
         clsx(
           'relative flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[14px] font-medium whitespace-nowrap transition-colors xl:px-3',
           focusRing,
-          isActive ? 'bg-graphite-700/80 text-graphite-100 shadow-[inset_0_-2px_0_var(--color-accent-500)]' : 'text-graphite-400 hover:bg-graphite-800 hover:text-graphite-100',
+          isActive ? 'bg-accent-500/12 text-accent-400 shadow-[inset_0_-2px_0_var(--color-accent-500)]' : 'text-graphite-400 hover:bg-graphite-800 hover:text-graphite-100',
         )
       }
     >
@@ -69,16 +69,17 @@ export function TopBar() {
   const isSupervisor = can(role, 'approve');
   const t = useT();
   return (
-    <header className="relative z-20 flex h-14 shrink-0 items-center gap-2 border-b border-graphite-700 bg-graphite-900/90 px-3 shadow-[0_1px_0_rgb(255_255_255/0.04),0_6px_20px_rgb(0_0_0/0.25)] lg:gap-3 lg:px-4">
-      <div className="flex min-w-8 shrink-[20] items-center gap-2.5" style={{ maxWidth: 'clamp(2rem, 20vw, 26rem)' }}>
+    <header className="relative z-20 flex h-14 max-md:h-auto max-md:flex-wrap max-md:gap-y-1 max-md:py-2 shrink-0 items-center gap-2 border-b border-graphite-700 bg-graphite-900/90 px-3 shadow-[0_1px_0_rgb(255_255_255/0.04),0_6px_20px_rgb(0_0_0/0.25)] lg:gap-3 lg:px-4">
+      <div className="flex min-w-8 shrink-[20] items-center gap-2.5" style={{ maxWidth: 'clamp(8rem, 20vw, 26rem)' }}>
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-accent-400 to-accent-600 text-graphite-950 shadow-md shadow-accent-600/30">
           <IconFactory size={18} />
         </span>
+        <span className="font-semibold tracking-tight md:hidden">FactoryVerse</span>
         <div className="hidden min-w-0 xl:block">
           <Breadcrumb />
         </div>
       </div>
-      <nav aria-label={t('nav.main')} className="flex min-w-0 shrink grow-0 basis-auto items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <nav aria-label={t('nav.main')} className="flex min-w-0 max-md:order-last max-md:w-full shrink grow-0 basis-auto items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <NavItem to="/" label="nav.world" />
         <NavItem to="/maintenance" label="nav.maintenance" />
         <NavItem to="/approvals" label="nav.approvals" badge={isSupervisor ? pending.data?.length : undefined} />
@@ -91,7 +92,7 @@ export function TopBar() {
         <div className="hidden md:block">
           <AssetSearch />
         </div>
-        <div className="hidden items-center gap-1.5 2xl:flex">
+        <div className="hidden items-center gap-1.5 min-[1760px]:flex">
           <EventsChip />
           <HealthChips />
         </div>

@@ -134,9 +134,9 @@ export function FactoryMinimap({ layout, assets: allAssets, selectedAssetId, cam
               <title>{`${a.name} (${a.assetId}) — ${STATUS_TEXT[a.status]}`}</title>
               {sel && <circle cx={a.position.x} cy={a.position.z} r={2.4} fill="none" stroke="#4fd1e3" strokeWidth={0.45} />}
               <circle cx={a.position.x} cy={a.position.z} r={1.3} fill={STATUS_COLOR[a.status]} stroke="#0a0d12" strokeWidth={0.3} />
-              <text x={a.position.x} y={a.position.z - 2.0} fill={sel ? '#e4e8ee' : '#98a3b3'} fontSize={1.9} textAnchor="middle" style={{ fontFamily: 'JetBrains Mono, Consolas, monospace', pointerEvents: 'none' }}>
+              {sel && <text x={a.position.x} y={a.position.z - 2.0} fill="#e4e8ee" fontSize={1.9} textAnchor="middle" style={{ fontFamily: 'JetBrains Mono, Consolas, monospace', pointerEvents: 'none' }}>
                 {a.assetId}
-              </text>
+              </text>}
             </g>
           );
         })}

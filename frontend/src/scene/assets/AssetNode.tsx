@@ -194,7 +194,7 @@ export function AssetNode({ asset, selected, highlighted, hovered, cameraMode, p
       <mesh geometry={ring} material={ringMat} position={[0, 0.012, 0]} renderOrder={2} />
       <mesh geometry={selRing} material={selMat} position={[0, 0.014, 0]} renderOrder={3} />
       {lod > 0 && !hidden && (
-      <Label3D id={`asset:${asset.assetId}`} position={[0, labelY, 0]} maxDistance={lowDetail ? 60 : 80} priority={(nonOpRef.current ? 5 : 1) + (lod === 2 ? 3 : 0)} pinned={selected || hovered || highlighted}>
+      <Label3D id={`asset:${asset.assetId}`} position={[0, labelY, 0]} maxDistance={lowDetail ? 60 : 80} priority={selected ? 12 : hovered ? 10 : (nonOpRef.current ? 5 : 1) + (lod === 2 ? 3 : 0)} pinned={selected || hovered || highlighted}>
         {lod === 1 ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: asset.status === 'OPERATIONAL' ? 0 : '1px 6px 1px 4px', borderRadius: 10, background: asset.status === 'OPERATIONAL' ? 'transparent' : 'rgba(16,20,27,0.78)', color: '#e4e8ee', font: '600 10px Inter, Segoe UI, sans-serif', whiteSpace: 'nowrap' }}>
             <span style={{ width: 8, height: 8, borderRadius: 4, background: STATUS_COLOR[asset.status], boxShadow: '0 0 0 1.5px rgba(16,20,27,0.85)' }} />
@@ -216,7 +216,6 @@ export function AssetNode({ asset, selected, highlighted, hovered, cameraMode, p
               color: '#e4e8ee',
               font: '12px Inter, Segoe UI, sans-serif',
               whiteSpace: 'nowrap',
-              transform: 'translateY(-50%)',
               opacity: hovered || selected || highlighted ? 1 : 0.88,
             }}
           >

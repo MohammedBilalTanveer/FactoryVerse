@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { setUnauthorizedHandler } from '@/services/apiClient';
 import { useAuthStore } from '@/store/authStore';
 import { toast } from '@/store/toastStore';
 import { IconSpinner } from '@/components/ui/icons';
-import { AppShell } from './AppShell';
 import { SignInScreen } from './SignInScreen';
+
+const AppShell = lazy(() => import('./AppShell').then((m) => ({ default: m.AppShell })));
 
 export function AuthGate() {
   const status = useAuthStore((s) => s.status);
@@ -34,5 +35,9 @@ export function AuthGate() {
     );
   }
   if (status === 'anonymous') return <SignInScreen />;
-  return <AppShell />;
+  return (
+    <Suspense fallback={<div className="grid h-full place-items-center text-graphite-300" role="status">Opening workspace…</div>}>
+      <AppShell />
+    </Suspense>
+  );
 }

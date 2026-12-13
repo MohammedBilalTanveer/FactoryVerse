@@ -20,6 +20,7 @@ os.environ.update({
     "DATABASE_URL": _TEST_URL,
     "TELEMETRY_SIMULATOR_ENABLED": "false",
     "GEMINI_API_KEY": "",
+    "GEMINI_AUTH_MODE": "auto",
     "GEMINI_EMBEDDING_MODEL": "",
     "GOOGLE_GENAI_USE_VERTEXAI": "false",
     "APP_ENV": "development",

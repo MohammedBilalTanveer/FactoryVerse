@@ -3,14 +3,14 @@
  * Overlays: left directory, right drawer (asset / request), minimap + legend, camera modes, navigation banner.
  */
 import { clsx } from 'clsx';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, type ComponentProps, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { FactoryMinimap } from '@/features/spatial/FactoryMinimap';
 import { FloorSelector } from '@/features/spatial/FloorSelector';
 import { SpatialAnnouncer, SpatialNavigator } from '@/features/spatial/SpatialNavigator';
 import { isMultiFloor } from '@/scene/utils/floors';
 import { buildSpatialIndex } from '@/store/spatial';
-import { loadFactoryWorld, preloadFactoryWorld } from './loadFactoryWorld';
+import { loadFactoryWorld } from './loadFactoryWorld';
 
 // three.js + postprocessing are heavy: load the 3D world in its own chunk (prefetched on mount, see below).
 const FactoryWorld = lazy(() => loadFactoryWorld().then((m) => ({ default: m.FactoryWorld })));
@@ -19,16 +19,17 @@ import { useGuidedNavigation } from '@/hooks/useGuidedNavigation';
 import { useFactoryStore } from '@/store/factoryStore';
 import { useWorkflowStore } from '@/store/workflowStore';
 import { toast } from '@/store/toastStore';
-import { ErrorState, IconButton, Skeleton, Tabs, focusRing } from '@/components/ui/primitives';
-import { IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconClose, IconMap } from '@/components/ui/icons';
+import { ErrorState, IconButton, Tabs, focusRing } from '@/components/ui/primitives';
+import { IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconClose, IconEye, IconMap } from '@/components/ui/icons';
 import { AssetDrawer } from '@/features/assets/AssetDrawer';
 import { useLiveRequestStatus } from '@/hooks/useLiveRequestStatus';
 import { ProposalCard } from '@/features/maintenance/ProposalCard';
 import { useOptionalVoice } from '@/features/voice-ui/VoiceProvider';
 import { WORK_ORDER_STATUS_META } from '@/utils/status';
 import { AssetDirectory } from './AssetDirectory';
+import { WorldLoader, type WorldLoadStage } from './WorldLoader';
 import { CameraModeSwitch, NavigationBanner, StatusLegend } from './WorldOverlays';
-import type { CameraPose, FloorView } from '@/types/spatial';
+import type { CameraPose, FactoryMinimapProps, FloorView } from '@/types/spatial';
 
 function RequestPanel() {
   const active = useWorkflowStore((s) => s.active);
@@ -63,6 +64,17 @@ function PerfBadge() {
   );
 }
 
+/** Own highlight subscription, so hovering the asset list does not re-render the whole page. */
+function LiveFactoryWorld(props: Omit<ComponentProps<typeof FactoryWorld>, 'highlightAssetIds'>) {
+  const highlight = useFactoryStore((s) => s.highlightAssetIds);
+  return <FactoryWorld {...props} highlightAssetIds={highlight} />;
+}
+
+function LiveMinimap(props: Omit<FactoryMinimapProps, 'cameraPose'>) {
+  const cameraPose = useFactoryStore((s) => s.cameraPose);
+  return <FactoryMinimap {...props} cameraPose={cameraPose} />;
+}
+
 function RightDrawer() {
   const liveStatus = useLiveRequestStatus();
   const open = useFactoryStore((s) => s.drawerOpen);
@@ -75,8 +87,9 @@ function RightDrawer() {
   const awaiting = liveStatus === 'AWAITING_WORKER_CONFIRMATION';
   return (
     <aside
+      data-map-overlay
       aria-label={effectiveTab === 'asset' ? 'Asset details' : 'Maintenance request'}
-      className="pointer-events-auto absolute top-3 right-3 bottom-3 flex w-[360px] flex-col overflow-hidden rounded-lg border border-graphite-700 glass-bg shadow-lg shadow-black/30 max-md:top-auto max-md:right-3 max-md:bottom-[112px] max-md:left-3 max-md:h-[min(58vh,520px)] max-md:w-auto 2xl:w-[400px]"
+      className="pointer-events-auto absolute top-3 right-3 bottom-3 flex w-[360px] flex-col overflow-hidden rounded-lg border border-graphite-700 glass-bg shadow-lg shadow-black/30 max-lg:top-[104px] max-md:top-auto max-md:right-3 max-md:bottom-[112px] max-md:left-3 max-md:h-[min(58vh,520px)] max-md:w-auto 2xl:w-[400px]"
     >
       <div className="flex items-center justify-between border-b border-graphite-700 pr-1.5 pl-1">
         <Tabs
@@ -115,7 +128,17 @@ function RightDrawer() {
 
 export function FactoryWorldPage() {
   // Download the 3-D chunk while the layout and asset requests are in flight, not after they return.
-  useEffect(preloadFactoryWorld, []);
+  const [engineLoaded, setEngineLoaded] = useState(false);
+  const [worldReady, setWorldReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    // a failed download is reported by React.lazy below
+    loadFactoryWorld().then(() => live && setEngineLoaded(true), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  const onWorldReady = useCallback(() => setWorldReady(true), []);
   const layout = useFactoryLayout();
   const assets = useAssets();
   const params = useParams<{ assetId?: string }>();
@@ -125,8 +148,6 @@ export function FactoryWorldPage() {
   const selectedAssetId = useFactoryStore((s) => s.selectedAssetId);
   const cameraMode = useFactoryStore((s) => s.cameraMode);
   const navigation = useFactoryStore((s) => s.navigation);
-  const highlight = useFactoryStore((s) => s.highlightAssetIds);
-  const cameraPose = useFactoryStore((s) => s.cameraPose);
   const leftOpen = useFactoryStore((s) => s.leftPanelOpen);
   const drawerOpen = useFactoryStore((s) => s.drawerOpen);
   const hasProposal = useWorkflowStore((s) => !!s.active);
@@ -163,6 +184,7 @@ export function FactoryWorldPage() {
   }, [selectedAssetId]);
 
   const [leftTab, setLeftTab] = useState<'assets' | 'places'>('assets');
+  const [showLabels, setShowLabels] = useState(true);
   const [mapOpen, setMapOpen] = useState(true);
   // Escape ends guided navigation (keyboard alternative to the Stop button)
   useEffect(() => {
@@ -214,53 +236,61 @@ export function FactoryWorldPage() {
       </div>
     );
   }
-  if (!layout.data || !assets.data) {
-    return (
-      <div className="relative h-full" role="status" aria-label="Loading factory">
-        <Skeleton className="absolute inset-0 rounded-none" />
-        <p className="absolute inset-0 flex items-center justify-center text-sm text-graphite-400">Loading factory layout…</p>
-      </div>
-    );
-  }
-
   const panelOpenRight = drawerOpen && (!!selectedAssetId || hasProposal);
+  const stage: WorldLoadStage = !layout.data || !assets.data ? 'layout' : !engineLoaded ? 'engine' : worldReady ? 'done' : 'scene';
+  // same key in both returns below: the loading screen carries on when the data arrives instead of starting over
+  const loader = (
+    <WorldLoader
+      key="world-loader"
+      stage={stage}
+      layout={layout.data}
+      assets={assets.data}
+      onSelectAsset={(id) => useFactoryStore.getState().selectAsset(id)}
+      className={clsx(leftOpen && 'lg:left-[316px]', panelOpenRight && 'lg:right-[372px] 2xl:right-[412px]')}
+    />
+  );
+  if (!layout.data || !assets.data) return <div className="relative h-full overflow-hidden">{loader}</div>;
 
   return (
     <div className="relative h-full overflow-hidden">
       <SpatialAnnouncer />
-      <div className="absolute inset-0">
-        <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-graphite-400">Loading 3D factory…</div>}>
-        <FactoryWorld
-          layout={layout.data}
-          assets={assets.data}
-          selectedAssetId={selectedAssetId}
-          cameraMode={cameraMode}
-          navigation={navigation}
-          highlightAssetIds={highlight}
-          floorView={activeView}
-          hiddenFloorIds={multi ? hiddenFloorIds : undefined}
-          focusSpace={focusSpaceRequest}
-          onFocusSpace={focusRoom}
-          onActiveFloorChange={onActiveFloor}
-          onSelectAsset={(id) => useFactoryStore.getState().selectAsset(id)}
-          onRequestNavigate={(t) => void navigateTo(t)}
-          onCameraModeChange={(m) => useFactoryStore.getState().setCameraMode(m)}
-          onNavigationArrive={onArrive}
-          onCameraPoseChange={onPose}
-          onPerformanceSample={(s) => useFactoryStore.getState().setPerformance(s)}
-        />
+      <div className="absolute inset-0 isolate">
+        <Suspense fallback={null}>
+          <LiveFactoryWorld
+            onReady={onWorldReady}
+            layout={layout.data}
+            assets={assets.data}
+            selectedAssetId={selectedAssetId}
+            showLabels={showLabels}
+            cameraMode={cameraMode}
+            navigation={navigation}
+            floorView={activeView}
+            hiddenFloorIds={multi ? hiddenFloorIds : undefined}
+            focusSpace={focusSpaceRequest}
+            onFocusSpace={focusRoom}
+            onActiveFloorChange={onActiveFloor}
+            onSelectAsset={(id) => useFactoryStore.getState().selectAsset(id)}
+            onRequestNavigate={(t) => void navigateTo(t)}
+            onCameraModeChange={(m) => useFactoryStore.getState().setCameraMode(m)}
+            onNavigationArrive={onArrive}
+            onCameraPoseChange={onPose}
+            onPerformanceSample={(s) => useFactoryStore.getState().setPerformance(s)}
+          />
         </Suspense>
       </div>
+      {loader}
 
       <div className="pointer-events-none absolute inset-0">
-        {/* Left: zone tree + directory */}
-        {leftOpen ? (
+        {/* Left column: asset explorer above, plan view below */}
+        <div className="absolute top-3 bottom-3 left-3 flex w-[304px] flex-col gap-2 max-lg:top-[104px] max-[26.25rem]:top-[136px] max-lg:bottom-[120px] max-md:w-[calc(100vw-1.5rem)]">
+        {leftOpen && (
           <aside
+            data-map-overlay
             aria-label="Asset directory"
-            className={clsx('pointer-events-auto absolute top-3 left-3 flex w-[288px] flex-col overflow-hidden rounded-lg border border-graphite-700 glass-bg shadow-lg shadow-black/30', mapOpen ? 'bottom-[232px]' : 'bottom-[52px]', 'max-md:bottom-[120px] max-md:w-[calc(100vw-1.5rem)]', panelOpenRight && 'max-lg:hidden')}
+            className={clsx('flex min-h-0 flex-1 flex-col pointer-events-auto overflow-hidden rounded-lg border border-graphite-700 bg-graphite-900 shadow-lg shadow-black/30', panelOpenRight && 'max-lg:hidden')}
           >
-            <div className="flex items-center justify-between border-b border-graphite-700 py-1 pr-1 pl-3">
-              <h2 className="text-[13px] font-semibold tracking-wide text-graphite-100">Asset Explorer</h2>
+            <div className="flex items-center justify-between pt-1 pr-1 pl-3">
+              <h2 className="text-[14px] font-semibold text-graphite-100">Asset Explorer</h2>
               <IconButton label="Collapse asset directory" onClick={() => useFactoryStore.getState().setLeftPanelOpen(false)}>
                 <IconChevronLeft size={14} />
               </IconButton>
@@ -278,51 +308,16 @@ export function FactoryWorldPage() {
               {leftTab === 'assets' ? <AssetDirectory layout={layout.data} assets={assets.data} /> : <SpatialNavigator layout={layout.data} assets={assets.data} />}
             </div>
           </aside>
-        ) : (
-          <button
-            type="button"
-            onClick={() => useFactoryStore.getState().setLeftPanelOpen(true)}
-            className={clsx('pointer-events-auto absolute top-3 left-3 flex h-8 items-center gap-1.5 rounded-lg border border-graphite-700 glass-bg px-2.5 text-[13px] text-graphite-200 hover:border-graphite-500', focusRing)}
-          >
-            Asset Explorer <IconChevronRight size={13} />
-          </button>
         )}
 
-        {/* Top centre: camera modes + navigation banner */}
-        <div className="absolute top-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2">
-          <div className="pointer-events-auto">
-            <CameraModeSwitch />
-          </div>
-          {multi && layout.data && activeView && (
-            <div className="pointer-events-auto">
-              <FloorSelector
-                layout={layout.data}
-                view={activeView}
-                onChange={(v) => useFactoryStore.getState().setFloorView(v)}
-                hiddenFloorIds={hiddenFloorIds}
-                onToggleHidden={(id) => useFactoryStore.getState().toggleFloorHidden(id)}
-                onFocusSpace={focusRoom}
-              />
-            </div>
-          )}
-          <div className="pointer-events-auto">
-            <NavigationBanner assets={assets.data} zoneNames={zoneNames} onStop={stop} />
-          </div>
-          {unknownAsset && (
-            <div role="alert" className="pointer-events-auto rounded-lg border border-status-warn/50 glass-bg px-3 py-1.5 text-[13px] text-graphite-200">
-              No asset with tag <span className="font-mono">{paramId}</span> exists in this plant.
-            </div>
-          )}
-        </div>
-
-        {/* Bottom left: minimap + legend */}
         <section
+          data-map-overlay
           aria-label="Minimap and status legend"
-          className="pointer-events-auto absolute bottom-3 left-3 w-[288px] overflow-hidden rounded-lg border border-graphite-700 glass-bg shadow-lg shadow-black/30 max-md:hidden"
+          className={clsx('mt-auto shrink-0 pointer-events-auto overflow-hidden rounded-lg border border-graphite-700 bg-graphite-900 shadow-lg shadow-black/30 max-md:hidden', leftOpen && 'max-lg:hidden')}
         >
           <div className="flex items-center justify-between py-1 pr-1 pl-2.5">
-            <h2 className="flex items-center gap-1.5 text-[12px] font-semibold tracking-wider text-graphite-300 uppercase">
-              <IconMap size={12} /> Plan view
+            <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-graphite-100">
+              <IconMap size={13} className="text-graphite-400" /> Plan view
             </h2>
             <span className="flex items-center gap-1">
               <PerfBadge />
@@ -333,12 +328,11 @@ export function FactoryWorldPage() {
           </div>
           {mapOpen && (
           <>
-          <div className="h-[132px] px-2 pt-1">
-            <FactoryMinimap
+          <div className="h-[136px] px-2 pb-2">
+            <LiveMinimap
               layout={layout.data}
               assets={assets.data}
               selectedAssetId={selectedAssetId}
-              cameraPose={cameraPose}
               route={navigation?.route ?? null}
               floorId={activeView && activeView.floorId !== 'ALL' ? activeView.floorId : undefined}
               onSelectAsset={(id) => useFactoryStore.getState().selectAsset(id)}
@@ -346,19 +340,68 @@ export function FactoryWorldPage() {
               className="h-full w-full"
             />
           </div>
-          <div className="border-t border-graphite-700 px-2.5 py-1.5">
-            <StatusLegend assets={assets.data} />
-          </div>
+          {/* the status filter of the open asset list doubles as the legend */}
+          {!(leftOpen && leftTab === 'assets') && (
+            <div className="px-2.5 pb-2">
+              <StatusLegend assets={assets.data} />
+            </div>
+          )}
           </>
           )}
         </section>
+        </div>
+        {!leftOpen && (
+          <button
+            type="button"
+            data-map-overlay
+            onClick={() => useFactoryStore.getState().setLeftPanelOpen(true)}
+            className={clsx('pointer-events-auto absolute top-3 max-lg:top-[60px] max-[26.25rem]:top-24 left-3 flex h-8 items-center gap-1.5 rounded-lg border border-graphite-700 glass-bg px-2.5 text-[13px] text-graphite-200 hover:border-graphite-500', focusRing)}
+          >
+            Asset Explorer <IconChevronRight size={13} />
+          </button>
+        )}
+
+        {/* Top centre: camera modes + navigation banner */}
+        <div className={clsx("pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-col items-center gap-2", leftOpen && "lg:left-[328px]", panelOpenRight && "lg:right-[384px] 2xl:right-[424px]")}>
+          <div data-map-overlay className="pointer-events-auto flex max-w-full items-center gap-1">
+            <CameraModeSwitch />
+            <IconButton label="Map labels" title="Show or hide map labels" aria-pressed={showLabels} onClick={() => setShowLabels((on) => !on)}
+              className={clsx('glass-bg shrink-0 border', showLabels && 'text-accent-400')}>
+              <IconEye size={15} />
+            </IconButton>
+          </div>
+          {multi && layout.data && activeView && (
+            <details className="group pointer-events-auto relative max-w-full">
+              <summary data-map-overlay className={clsx("glass-bg mx-auto w-fit cursor-pointer rounded-md border px-2.5 py-1 text-xs text-graphite-200", focusRing)}>Floors &amp; rooms</summary>
+              <div data-map-overlay className="mt-1 hidden max-h-[40vh] overflow-auto group-open:block">
+                <FloorSelector
+                  layout={layout.data}
+                  view={activeView}
+                  onChange={(v) => useFactoryStore.getState().setFloorView(v)}
+                  hiddenFloorIds={hiddenFloorIds}
+                  onToggleHidden={(id) => useFactoryStore.getState().toggleFloorHidden(id)}
+                  onFocusSpace={focusRoom}
+                />
+              </div>
+            </details>
+          )}
+          <div data-map-overlay className="pointer-events-auto">
+            <NavigationBanner assets={assets.data} zoneNames={zoneNames} onStop={stop} />
+          </div>
+          {unknownAsset && (
+            <div role="alert" data-map-overlay className="pointer-events-auto rounded-lg border border-status-warn/50 glass-bg px-3 py-1.5 text-[13px] text-graphite-200">
+              No asset with tag <span className="font-mono">{paramId}</span> exists in this plant.
+            </div>
+          )}
+        </div>
 
         <RightDrawer />
         {!panelOpenRight && (selectedAssetId || hasProposal) && (
           <button
             type="button"
+            data-map-overlay
             onClick={() => useFactoryStore.getState().setDrawerOpen(true)}
-            className={clsx('pointer-events-auto absolute top-3 right-3 flex h-8 items-center gap-1.5 rounded-lg border border-graphite-700 glass-bg px-2.5 text-[13px] text-graphite-200 hover:border-graphite-500', focusRing)}
+            className={clsx('pointer-events-auto absolute top-3 max-lg:top-[60px] max-[26.25rem]:top-24 right-3 flex h-8 items-center gap-1.5 rounded-lg border border-graphite-700 glass-bg px-2.5 text-[13px] text-graphite-200 hover:border-graphite-500', focusRing)}
           >
             <IconChevronLeft size={13} /> {hasProposal ? 'Request & details' : 'Asset details'}
           </button>

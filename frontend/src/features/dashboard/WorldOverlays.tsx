@@ -37,16 +37,14 @@ export function CameraModeSwitch() {
   return (
     <div className="flex items-center gap-2 rounded-lg border border-graphite-700 glass-bg px-1.5 py-1">
       <Segmented<CameraMode>
+        className="max-[23rem]:[&_button]:px-1.5"
         label="Camera mode"
         value={guided ? null : mode}
-        onChange={(m) => {
-          if (m === 'inspect' && !selected) return;
-          setMode(m);
-        }}
+        onChange={setMode}
         items={[
           { value: 'overview', label: <><IconLayers size={13} /> {t('camera.overview')}</>, title: t('camera.overviewTip') },
           { value: 'explore', label: <><IconWalk size={13} /> {t('camera.explore')}</>, title: t('camera.exploreTip') },
-          { value: 'inspect', label: <><IconEye size={13} /> {t('camera.inspect')}</>, title: selected ? t('camera.inspectTip') : t('camera.inspectNeedsAsset') },
+          { value: 'inspect', disabled: !selected, label: <><IconEye size={13} /> {t('camera.inspect')}</>, title: selected ? t('camera.inspectTip') : t('camera.inspectNeedsAsset') },
         ]}
       />
       {guided && <span className="pr-1 text-[12px] font-medium text-accent-400">{t('camera.guided')}</span>}

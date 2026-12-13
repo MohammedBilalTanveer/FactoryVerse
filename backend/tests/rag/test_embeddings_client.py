@@ -91,6 +91,27 @@ def test_auth_mode_follows_configuration(monkeypatch, vertex, project, key, expe
         get_settings.cache_clear()
 
 
+@pytest.mark.parametrize("requested,vertex,project,key,expected", [
+    ("vertex", "false", "proj", "k", "vertex_adc"),        # an explicit mode wins over the legacy flag and the key
+    ("vertex", "false", "", "k", "none"),                  # ... and never falls back to the other path
+    ("api_key", "true", "proj", "k", "developer_api_key"),
+    ("api_key", "true", "proj", "", "none"),
+    ("auto", "true", "proj", "k", "vertex_adc"),
+])
+def test_explicit_auth_mode_wins(monkeypatch, requested, vertex, project, key, expected):
+    monkeypatch.setenv("GEMINI_AUTH_MODE", requested)
+    monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", vertex)
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", project)
+    monkeypatch.setenv("GEMINI_API_KEY", key)
+    get_settings.cache_clear()
+    try:
+        assert emb.auth_mode() == expected
+        assert get_settings().gemini_configured is (expected != "none")
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+
+
 # ── validation ──
 def test_validate_vectors_accepts_good_output():
     assert emb.validate_vectors([[0.1, 0.2], [0.3, 0.4]], 2) == [[0.1, 0.2], [0.3, 0.4]]

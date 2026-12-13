@@ -50,10 +50,14 @@ class Settings(BaseSettings):
     demo_scenario: str = "demo-default"
 
     gemini_api_key: str = ""
+    # auto | api_key | vertex, same meaning as in services/config.py: an explicit value wins and never falls back
+    # to the other path; auto follows GOOGLE_GENAI_USE_VERTEXAI.
+    gemini_auth_mode: str = "auto"
     google_genai_use_vertexai: bool = False
     google_cloud_project: str = ""
     google_cloud_location: str = "us-central1"
     gemini_embedding_model: str = ""
+    gemini_embedding_location: str = ""  # Vertex location for embeddings; empty = GOOGLE_CLOUD_LOCATION
 
     agent_backend_mode: str = "auto"
     agent_runtime_resource_name: str = ""
@@ -109,8 +113,18 @@ class Settings(BaseSettings):
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     @property
+    def gemini_credential_path(self) -> str:
+        """"vertex_adc" | "developer_api_key" | "none"."""
+        requested = self.gemini_auth_mode.lower()
+        if requested == "vertex":
+            return "vertex_adc" if self.google_cloud_project else "none"
+        if requested != "api_key" and self.google_genai_use_vertexai and self.google_cloud_project:
+            return "vertex_adc"
+        return "developer_api_key" if self.gemini_api_key else "none"
+
+    @property
     def gemini_configured(self) -> bool:
-        return bool(self.gemini_api_key) or (self.google_genai_use_vertexai and bool(self.google_cloud_project))
+        return self.gemini_credential_path != "none"
 
     @property
     def embeddings_enabled(self) -> bool:

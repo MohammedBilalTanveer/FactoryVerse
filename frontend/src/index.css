@@ -1,4 +1,7 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+@source "./";
+@source "../index.html";
+@source "../scene-dev.html";
 
 /*
  * FactoryVerse design tokens (owner: Session 0).
@@ -46,9 +49,31 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-graphite-600) transparent;
+/* In the base layer, so utilities such as [scrollbar-width:none] can override it. */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-graphite-600) transparent;
+  }
+}
+
+/* Slim rounded scrollbar without arrow buttons. Browsers without ::-webkit-scrollbar keep the thin default. */
+@supports selector(::-webkit-scrollbar) {
+  .scroll-slim {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  .scroll-slim::-webkit-scrollbar {
+    width: 10px;
+  }
+  .scroll-slim::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background: var(--color-graphite-600) padding-box;
+  }
+  .scroll-slim::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-graphite-500);
+  }
 }
 
 body {
@@ -79,16 +104,47 @@ table {
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
 }
 
-/* Subtle engineering-grid backdrop used by the sign-in hero. */
-.grid-backdrop {
-  background-image:
-    linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
-  background-size: 40px 40px;
-  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
-  -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+/* The sign-in preview uses a small still of the factory. The interactive scene loads on entry. */
+.signin-screen {
+  height: 100%;
+  overflow-y: auto;
+  background: radial-gradient(ellipse at top left, #183238, transparent 58%), var(--color-graphite-950);
+  padding: clamp(16px, 4vw, 64px);
+  display: flex;
 }
-
+.signin-layout {
+  margin: auto;
+  width: min(100%, 1140px);
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  overflow: hidden;
+  border: 1px solid var(--color-graphite-600);
+  border-radius: 20px;
+  background: var(--color-graphite-900);
+  box-shadow: 0 28px 80px rgb(0 0 0 / 0.3);
+}
+.signin-hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 440px;
+  padding: clamp(24px, 3vw, 44px);
+  background: linear-gradient(180deg, #0c1a20b8, #142c3415 28%, #10222620 54%, #0c1a20f2 83%),
+    url('/assets/factory-preview.webp') center / cover, #13272e;
+}
+.signin-brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 650; color: white; }
+.signin-brand svg { color: #9cf1f5; }
+.signin-intro h1 { font-size: clamp(36px, 4.5vw, 68px); font-weight: 650; line-height: 1.02; letter-spacing: -0.05em; text-wrap: balance; color: white; }
+.signin-intro p { margin-top: 14px; max-width: 38ch; font-size: 13px; color: #d9e5e9; }
+.signin-access { align-self: center; padding: clamp(20px, 3vw, 42px); }
+.page-heading { background: linear-gradient(110deg, #12232b, var(--color-graphite-900) 65%); }
+@media (max-width: 767px) {
+  .signin-screen { padding: 12px; }
+  .signin-layout { grid-template-columns: 1fr; }
+  .signin-hero { min-height: 200px; gap: 36px; background-position: center 48%; }
+  .signin-intro h1 { font-size: 34px; }
+  .signin-intro p { margin-top: 6px; }
+}
 /* Sticky table headers get a soft blurred bar. */
 thead.sticky,
 thead[class*="sticky"] {
@@ -116,6 +172,102 @@ thead[class*="sticky"] {
 
 ::selection {
   background: rgb(34 184 207 / 0.35);
+}
+
+/* ── 3D world loading screen (features/dashboard/WorldLoader.tsx): transform / opacity only, see the note there ── */
+.wl-plan {
+  position: relative;
+  width: min(72%, 520px);
+  transform-style: preserve-3d;
+  transform: rotateX(56deg) rotateZ(-38deg);
+}
+.wl-grid {
+  position: absolute;
+  inset: -12%;
+  background-image:
+    linear-gradient(rgb(79 209 227 / 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(79 209 227 / 0.1) 1px, transparent 1px);
+  background-size: 26px 26px;
+  mask-image: radial-gradient(closest-side, #000 45%, transparent);
+}
+.wl-zone {
+  position: absolute;
+  border: 1px solid rgb(79 209 227 / 0.45);
+  background: rgb(27 33 43 / 0.92);
+  animation: wl-drop 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.wl-scan {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transform: translateZ(1px);
+}
+.wl-scan::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 72%, rgb(79 209 227 / 0.28) 99%, rgb(79 209 227 / 0.9) 100%);
+  transform: translateX(-100%);
+  animation: wl-sweep 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.wl-machine {
+  --wl-h: 18px;
+  position: absolute;
+  padding: 0;
+  cursor: pointer;
+  transform-style: preserve-3d;
+  transform: translate(-50%, -50%);
+  animation: wl-rise 0.7s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+.wl-face {
+  position: absolute;
+  background: var(--wl-tone);
+}
+.wl-top {
+  inset: 0;
+  transform: translateZ(var(--wl-h));
+}
+.wl-front {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: var(--wl-h);
+  transform-origin: bottom;
+  transform: rotateX(-90deg);
+  filter: brightness(0.5);
+}
+.wl-left {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--wl-h);
+  transform-origin: left;
+  transform: rotateY(-90deg);
+  filter: brightness(0.7);
+}
+.wl-machine-on,
+.wl-machine:hover {
+  --wl-h: 34px;
+}
+.wl-bar {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-accent-500);
+  transform-origin: left;
+  transition: transform 6s cubic-bezier(0.1, 0.7, 0.2, 1);
+}
+@keyframes wl-drop {
+  from { opacity: 0; transform: translateZ(70px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes wl-rise {
+  from { transform: translate(-50%, -50%) scale3d(0, 0, 0); }
+  to { transform: translate(-50%, -50%) scale3d(1, 1, 1); }
+}
+@keyframes wl-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,4 +1,4 @@
-import { defineConfig, type ProxyOptions } from 'vite';
+import { defineConfig, type Plugin, type ProxyOptions } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath, URL } from 'node:url';
@@ -6,8 +6,36 @@ import { fileURLToPath, URL } from 'node:url';
 const apiTarget = process.env.API_TARGET ?? 'http://127.0.0.1:8130';
 const devPort = Number(process.env.DEV_PORT ?? 5180);
 
+// The dev server always talks to its own /api and /ws proxy (point it elsewhere with API_TARGET). An absolute
+// VITE_API_BASE_URL is for production builds only: inherited from a shell or an editor that loads the root .env,
+// it would send a local page to the deployed backend, which rejects localhost (CORS).
+const isBuild = process.argv.includes('build');
+if (!isBuild) {
+  delete process.env.VITE_API_BASE_URL;
+  delete process.env.VITE_WS_BASE_URL;
+}
+
+// Let the browser start the health request while it downloads the entry module.
+// Dev goes through the local proxy. A split-origin production build uses the same API as the app.
+function preloadBackendHealth(): Plugin {
+  let healthUrl = '/api/health';
+  return {
+    name: 'factoryverse-preload-health',
+    configResolved(config) {
+      const base = config.command === 'build' ? (config.env.VITE_API_BASE_URL ?? '').trim() : '';
+      healthUrl = base.replace(/\/+$/, '') + '/api/health';
+    },
+    transformIndexHtml(_html, ctx) {
+      if (ctx.path !== '/index.html') return;
+      return [{ tag: 'link', injectTo: 'head-prepend', attrs: { rel: 'preload', as: 'fetch', href: healthUrl, crossorigin: 'anonymous' } }];
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), preloadBackendHealth()],
+  // Generated Playwright reports also contain HTML entry points and bundled JavaScript.
+  optimizeDeps: { entries: ['index.html', 'scene-dev.html'] },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -18,6 +46,7 @@ export default defineConfig({
   server: {
     port: devPort,
     strictPort: true,
+    watch: { ignored: ['**/playwright-report/**', '**/test-results/**'] },
     proxy: {
       '/api': { target: apiTarget, changeOrigin: true },
       '/ws': {

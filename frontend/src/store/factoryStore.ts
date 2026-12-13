@@ -67,7 +67,7 @@ const initial = {
   lastNodeId: null,
   cameraPose: null,
   highlightAssetIds: [] as string[],
-  leftPanelOpen: true,
+  leftPanelOpen: typeof window === 'undefined' || window.innerWidth >= 1024,
   drawerOpen: false,
   drawerTab: 'asset' as DrawerTab,
   performance: null,
@@ -124,7 +124,9 @@ export const useFactoryStore = create<FactoryState>()((set, get) => ({
     })),
   setCameraMode: (cameraMode) => set({ cameraMode }),
   setCameraPose: (cameraPose) => set({ cameraPose }),
-  setHighlights: (highlightAssetIds) => set({ highlightAssetIds }),
+  // Same ids: keep the old array, so subscribers (the whole 3D scene) do not re-render for nothing.
+  setHighlights: (ids) =>
+    set((s) => (ids.length === s.highlightAssetIds.length && ids.every((id, i) => id === s.highlightAssetIds[i]) ? s : { highlightAssetIds: ids })),
   setLeftPanelOpen: (leftPanelOpen) => set({ leftPanelOpen }),
   setDrawerOpen: (drawerOpen) => set({ drawerOpen }),
   setDrawerTab: (drawerTab) => set({ drawerTab, drawerOpen: true }),

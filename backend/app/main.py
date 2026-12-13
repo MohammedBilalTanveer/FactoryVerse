@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -24,6 +25,7 @@ from app.models import Asset
 from app.realtime import tickets, ws
 from app.realtime.manager import bus
 from app.services import demo
+from app.services.knowledge import embeddings
 from app.services.telemetry import simulator
 
 settings = get_settings()
@@ -83,6 +85,9 @@ async def lifespan(app: FastAPI):
             log.exception("auto-seed failed")
     if settings.read_cache_ttl_seconds > 0:
         asyncio.get_running_loop().run_in_executor(None, _warm_read_cache)  # in the background, not awaited
+    if settings.embeddings_enabled:
+        # a daemon thread, so a slow sign-in to Google never delays startup, reload or shutdown
+        threading.Thread(target=embeddings.warm_up, name="embedding-warm-up", daemon=True).start()
     if settings.telemetry_simulator_enabled:
         simulator.start(settings.telemetry_interval_seconds)
     hook = getattr(app.state, "voice_on_startup", None)

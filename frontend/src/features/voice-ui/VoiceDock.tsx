@@ -270,8 +270,8 @@ export function VoiceDock() {
   // Keep the dock clear of the minimap (left) and the open details drawer (right).
   const drawerShown = useFactoryStore((st) => st.drawerOpen && !!st.selectedAssetId);
   // Free horizontal band between the minimap (left) and the drawer (right). Without a drawer the dock stays centred.
-  const leftR = 312;
-  const rightR = drawerShown ? 424 : 312;
+  const leftR = 328;
+  const rightR = drawerShown ? 424 : 328;
   const dockWidth = `min(720px, calc(100vw - ${leftR + rightR}px))`;
   const dockLeft = `calc((${leftR}px + 100vw - ${rightR}px) / 2)`;
 
@@ -324,6 +324,7 @@ export function VoiceDock() {
 
   return (
     <section
+      data-map-overlay
       aria-label="Voice assistant"
       style={{ ['--dock-w' as string]: dockWidth, ['--dock-l' as string]: dockLeft }}
       className="pointer-events-none fixed bottom-3 left-1/2 z-30 w-[calc(100vw-1.5rem)] -translate-x-1/2 lg:left-[var(--dock-l)] lg:w-[max(19rem,var(--dock-w))]"

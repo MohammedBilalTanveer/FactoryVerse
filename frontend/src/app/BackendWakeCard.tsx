@@ -42,7 +42,8 @@ export function BackendWakeCard() {
     let stopped = false;
     let timer: number | undefined;
     const tick = async () => {
-      const ok = await probe();
+      // One slow answer is not a sleeping server: starting the 3D view can stall the page for seconds. Check twice.
+      const ok = (await probe()) || (!stopped && (await probe()));
       if (stopped) return;
       if (ok) {
         if (sleepingSince.current !== null) {
@@ -81,7 +82,7 @@ export function BackendWakeCard() {
   if (phase === 'ready') {
     return (
       <div className="pointer-events-none fixed inset-x-0 top-3 z-[90] flex justify-center px-3">
-        <div role="status" className="rounded-xl border border-status-ok/50 bg-graphite-900/95 px-4 py-2.5 text-[13px] text-graphite-100 shadow-xl">
+        <div data-map-overlay role="status" className="rounded-xl border border-status-ok/50 bg-graphite-900/95 px-4 py-2.5 text-[13px] text-graphite-100 shadow-xl">
           Backend is awake. Loading your data…
         </div>
       </div>
@@ -94,6 +95,7 @@ export function BackendWakeCard() {
       <div
         role="status"
         aria-live="polite"
+        data-map-overlay
         className="pointer-events-auto w-full max-w-md rounded-2xl border border-status-warn/50 bg-graphite-900/95 p-4 shadow-2xl"
       >
         <div className="flex items-start gap-3">

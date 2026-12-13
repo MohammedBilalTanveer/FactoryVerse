@@ -1,7 +1,7 @@
 /**
  * FactoryWorld — controlled 3D digital-twin view (implements FactoryWorldProps, types/spatial.ts).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
 import { Label3D, LabelLayerDom, LabelProjector, LabelProvider, LabelStore } from './labels/LabelLayer';
@@ -22,6 +22,9 @@ import type { FloorView } from '@/types/spatial';
 
 /** Scene-only extras on top of the shared FactoryWorldProps. */
 export interface FactoryWorldExtras {
+  showLabels?: boolean;
+  /** The first frames are on screen. With this set the caller shows its own loading screen until then. */
+  onReady?: () => void;
   /** focus-room request from the app: change `nonce` to re-trigger */
   focusSpace?: { spaceId: string; nonce: number } | null;
   /** the guided camera switched to this floor (leg of a multi-floor route) */
@@ -64,7 +67,7 @@ function PerfReporter({ quality, onSample }: { quality: RenderQuality; onSample?
  * each program in turn (~6 s on an Intel iGPU through ANGLE/D3D11). Mounted last, so its effect runs after the
  * siblings have built their meshes, materials and environment.
  */
-function ShaderWarmup({ onReady }: { onReady: () => void }) {
+function ShaderWarmup({ onReady, offscreen }: { onReady: () => void; offscreen: boolean }) {
   const { gl, scene, camera } = useThree();
   const done = useRef(onReady);
   done.current = onReady;
@@ -77,27 +80,45 @@ function ShaderWarmup({ onReady }: { onReady: () => void }) {
         alive = false;
       };
     }
-    // Two variants per material: straight to the canvas (low quality, no post-processing) and into a render
-    // target (the EffectComposer path), which three.js compiles separately (tone mapping / colour space differ).
-    // compileAsync builds its program list synchronously, so the bound target only has to be set around the call.
-    const offscreen = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+    // Compile the path used for the first frame. Other quality levels compile if the GPU switches to them.
+    const target = offscreen ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }) : null;
     const previous = gl.getRenderTarget();
-    const jobs: Promise<unknown>[] = [gl.compileAsync(scene, camera)];
-    gl.setRenderTarget(offscreen);
-    jobs.push(gl.compileAsync(scene, camera));
-    gl.setRenderTarget(previous);
-    void Promise.allSettled(jobs).then(() => {
-      offscreen.dispose();
+    try {
+      gl.setRenderTarget(target);
+      void gl.compileAsync(scene, camera).catch(() => undefined).finally(() => {
+        target?.dispose();
+        finish();
+      });
+    } catch {
+      target?.dispose();
       finish();
-    });
+    } finally {
+      gl.setRenderTarget(previous);
+    }
     return () => {
       alive = false;
     };
-  }, [gl, scene, camera]);
+  }, [gl, scene, camera, offscreen]);
   return null;
 }
 
-function Effects({ level, outlined }: { level: RenderQuality; outlined: THREE.Object3D[] }) {
+/** Reports readiness after a few drawn frames: the first one only queues the GPU work, so the canvas is still blank. */
+function FirstFrames({ onReady }: { onReady: () => void }) {
+  const left = useRef(4);
+  useFrame(() => {
+    if (left.current > 0 && --left.current === 0) onReady();
+  });
+  return null;
+}
+
+// The heavy parts of the scene re-render only when their own props change, not on every hover or highlight.
+const StaticArchitecture = memo(Architecture);
+const StaticSurroundings = memo(Surroundings);
+const StaticFloorLevels = memo(FloorLevels);
+const StaticLights = memo(Lights);
+const MemoAssetNode = memo(AssetNode);
+
+const Effects = memo(function Effects({ level, outlined }: { level: RenderQuality; outlined: THREE.Object3D[] }) {
   if (level === 'low') return null;
   return (
     <EffectComposer autoClear={false} multisampling={level === 'high' ? 4 : 0}>
@@ -107,7 +128,7 @@ function Effects({ level, outlined }: { level: RenderQuality; outlined: THREE.Ob
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
     </EffectComposer>
   );
-}
+});
 
 function ZoneLabels({ layout }: Pick<FactoryWorldProps, 'layout'>) {
   return (
@@ -203,6 +224,9 @@ export function FactoryWorld(props: FactoryWorldProps & FactoryWorldExtras) {
     cb.current.onFocusSpace?.(spaceId);
   }, []);
 
+  const onFirstFrames = useCallback(() => cb.current.onReady?.(), []);
+  const onSelect = useCallback((id: string) => cb.current.onSelectAsset(id), []);
+  const onNavigate = useCallback((t: { assetId: string }) => cb.current.onRequestNavigate?.(t), []);
   const onArrive = useCallback((requestId: string, assetId: string | null) => {
     setPulseUntil({ id: assetId, t: (clock.current?.elapsedTime ?? 0) + 4 });
     cb.current.onNavigationArrive?.(requestId);
@@ -239,14 +263,14 @@ export function FactoryWorld(props: FactoryWorldProps & FactoryWorldExtras) {
         <fog attach="fog" args={[HORIZON_COLOR, 210, 580]} />
         <SkyDome />
         <Environment intensity={0.55} />
-        <Lights layout={layout} quality={level} />
-        <Architecture layout={layout} assets={assets} quality={level} visible={shellVisible} hiddenBuildings={hiddenBuildings} forceCutaway={multi && (view?.mode === 'CUTAWAY' || view?.mode === 'EXPLODED')} />
-        {multi && <FloorLevels layout={layout} visible={visibleFloors} view={view} quality={level} showLabels={cameraMode !== 'guided'} onSpaceClick={onSpaceClick} />}
-        <Surroundings layout={layout} quality={level} />
+        <StaticLights layout={layout} quality={level} />
+        <StaticArchitecture layout={layout} assets={assets} quality={level} visible={shellVisible} hiddenBuildings={hiddenBuildings} forceCutaway={multi && (view?.mode === 'CUTAWAY' || view?.mode === 'EXPLODED')} />
+        {multi && <StaticFloorLevels layout={layout} visible={visibleFloors} view={view} quality={level} showLabels={cameraMode !== 'guided'} onSpaceClick={onSpaceClick} />}
+        <StaticSurroundings layout={layout} quality={level} />
         {assets.map((a) => {
           const fid = multi ? assetFloorId(a, layout) : undefined;
           return (
-          <AssetNode
+          <MemoAssetNode
             key={a.assetId}
             hidden={!!fid && !visibleFloors.has(fid)}
             lowDetail={!!fid && !!view && view.floorId !== 'ALL' && view.floorId !== fid}
@@ -258,8 +282,8 @@ export function FactoryWorld(props: FactoryWorldProps & FactoryWorldExtras) {
             cameraMode={cameraMode}
             pulse={pulseUntil.id === a.assetId ? pulseUntil.t : 0}
             onHover={setHovered}
-            onSelect={(id) => props.onSelectAsset(id)}
-            onNavigate={props.onRequestNavigate}
+            onSelect={onSelect}
+            onNavigate={props.onRequestNavigate ? onNavigate : undefined}
             registerObject={registerObject}
           />
           );
@@ -280,17 +304,18 @@ export function FactoryWorld(props: FactoryWorldProps & FactoryWorldExtras) {
           focusSpace={focus}
           onLeg={onLeg}
         />
-        <LabelProjector quality={level} />
+        {props.showLabels !== false && <LabelProjector quality={level} />}
         <PerfReporter quality={level} onSample={props.onPerformanceSample} />
         <Effects level={level} outlined={outlined} />
-        {!shadersReady && <ShaderWarmup onReady={onShadersReady} />}
+        {shadersReady && <FirstFrames onReady={onFirstFrames} />}
+        {!shadersReady && <ShaderWarmup onReady={onShadersReady} offscreen={level !== 'low'} />}
       </Canvas>
-      {!shadersReady && (
+      {!shadersReady && !props.onReady && (
         <div role="status" className="absolute inset-0 flex items-center justify-center bg-graphite-950/60 text-sm text-graphite-300">
           Preparing 3D view…
         </div>
       )}
-      <LabelLayerDom store={labels} />
+      {props.showLabels !== false && <LabelLayerDom store={labels} />}
     </div>
     </LabelProvider>
   );

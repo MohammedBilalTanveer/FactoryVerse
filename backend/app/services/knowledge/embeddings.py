@@ -1,6 +1,6 @@
 """Optional Gemini embeddings (google-genai SDK, `client.models.embed_content`).
 
-Used only when GEMINI_API_KEY (or Vertex AI project) AND GEMINI_EMBEDDING_MODEL are configured.
+Used only when a credential path (Settings.gemini_credential_path) AND GEMINI_EMBEDDING_MODEL are configured.
 Vectors are stored as JSONB float arrays (pgvector is not available); cosine similarity is computed
 in Python. Any failure leaves the system in KEYWORD_ONLY mode — nothing is faked.
 
@@ -13,6 +13,7 @@ import logging
 import math
 import time
 from datetime import datetime, timezone
+from functools import lru_cache
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -52,30 +53,42 @@ def reset_metrics() -> None:
 
 
 def auth_mode() -> str:
-    """Which credential path the embedding client uses. Vertex AI (Application Default Credentials) wins when
-    GOOGLE_GENAI_USE_VERTEXAI is true and a project is set; otherwise a Developer API key; otherwise none.
+    """Which credential path the embedding client uses (see Settings.gemini_credential_path): GEMINI_AUTH_MODE when
+    it names one, else Vertex AI if GOOGLE_GENAI_USE_VERTEXAI is true and a project is set, else the API key.
     The same decision is used for chunks and queries, so both always share one model space."""
-    s = get_settings()
-    if s.google_genai_use_vertexai and s.google_cloud_project:
-        return "vertex_adc"
-    if s.gemini_api_key:
-        return "developer_api_key"
-    return "none"
+    return get_settings().gemini_credential_path
 
 
-def _client():
+@lru_cache(maxsize=2)
+def _build_client(mode: str, project: str, location: str, api_key: str):
+    """One client per configuration for the life of the process. Resolving Application Default Credentials can take
+    10+ seconds, so a client per query would make every search that slow; the SDK refreshes expired tokens itself."""
     from google import genai  # imported lazily: optional dependency path
     from google.genai import types
 
-    s = get_settings()
     opts = types.HttpOptions(timeout=EMBED_TIMEOUT_MS)
-    mode = auth_mode()
     if mode == "vertex_adc":
-        return genai.Client(vertexai=True, project=s.google_cloud_project, location=s.google_cloud_location,
-                            http_options=opts)
-    if mode == "developer_api_key":
-        return genai.Client(vertexai=False, api_key=s.gemini_api_key, http_options=opts)
-    raise EmbeddingError("NOT_CONFIGURED")
+        return genai.Client(vertexai=True, project=project, location=location, http_options=opts)
+    return genai.Client(vertexai=False, api_key=api_key, http_options=opts)
+
+
+def _client():
+    s = get_settings()
+    mode = auth_mode()
+    if mode == "none":
+        raise EmbeddingError("NOT_CONFIGURED")
+    return _build_client(mode, s.google_cloud_project, s.gemini_embedding_location or s.google_cloud_location,
+                         s.gemini_api_key)
+
+
+def warm_up() -> None:
+    """Sign in and open the connection ahead of the first search. Best effort: never raises."""
+    if not get_settings().embeddings_enabled:
+        return
+    try:
+        embed_query("warm up")
+    except Exception as exc:  # noqa: BLE001 - only an optimisation; searches report their own failures
+        log.warning("embedding warm-up failed: %s", classify_error(exc)[0])
 
 
 def classify_error(exc: Exception) -> tuple[str, bool]:
